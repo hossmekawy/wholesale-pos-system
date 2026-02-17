@@ -1,0 +1,385 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="space-y-10 font-sans">
+    
+    <!-- Welcome Header & Filters -->
+    <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6 animate-fade-in-down">
+        <div>
+            <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">لوحة التحكم</h1>
+            <p class="text-gray-500 mt-1 text-sm">مرحباً بك، إليك نظرة عامة على أداء متجرك.</p>
+        </div>
+        
+        <div class="flex flex-col md:flex-row items-center gap-3 w-full xl:w-auto">
+            <!-- Filter Form -->
+            <form method="get" class="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-full border border-gray-200 shadow-sm w-full md:w-auto">
+                <div class="flex items-center px-3 gap-2">
+                    <span class="text-xs font-bold text-gray-400">من:</span>
+                    <input type="date" name="date_from" value="{{ date_from|default:'' }}" class="text-sm font-medium text-gray-700 bg-transparent focus:outline-none cursor-pointer">
+                </div>
+                <div class="w-px h-6 bg-gray-200"></div>
+                <div class="flex items-center px-3 gap-2">
+                    <span class="text-xs font-bold text-gray-400">إلى:</span>
+                    <input type="date" name="date_to" value="{{ date_to|default:'' }}" class="text-sm font-medium text-gray-700 bg-transparent focus:outline-none cursor-pointer">
+                </div>
+                <button type="submit" class="bg-gray-900 hover:bg-black text-white px-4 py-1.5 rounded-full text-sm font-bold transition-colors">تصفية</button>
+                {% if date_from or date_to %}
+                <a href="{% url 'dashboard' %}" class="text-gray-400 hover:text-red-500 px-2 transition-colors" title="إلغاء الفلاتر">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </a>
+                {% endif %}
+            </form>
+
+            <a href="{% url 'pos_view' %}" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full text-sm font-bold shadow-lg shadow-indigo-200 transition-all transform hover:scale-105 flex items-center gap-2 whitespace-nowrap">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                نقطة بيع
+            </a>
+        </div>
+    </div>
+
+    <!-- Section 1: Hero Stats (Grid) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        
+        <!-- Revenue Card -->
+        <div class="relative group bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 shadow-xl shadow-indigo-200 overflow-hidden transition-all hover:-translate-y-1">
+            <div class="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-white opacity-10 blur-2xl group-hover:opacity-20 transition-opacity"></div>
+            <div class="relative z-10 text-white">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    {% if date_from or date_to %}
+                        <span class="text-xs font-medium bg-white/20 text-white px-2 py-1 rounded-full">مفلتر</span>
+                    {% else %}
+                        <span class="text-xs font-medium bg-green-400/20 text-green-50 px-2 py-1 rounded-full">الكل</span>
+                    {% endif %}
+                </div>
+                <h3 class="text-sm font-medium text-indigo-100 mb-1">إجمالي الإيرادات</h3>
+                <p class="text-3xl font-bold tracking-tight">{{ revenue|floatformat:0 }} <span class="text-base font-normal opacity-80">ج.م</span></p>
+            </div>
+        </div>
+
+        <!-- Sold Items Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow group">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-medium text-gray-500">القطع المباعة</h3>
+                <div class="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:bg-blue-100 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                </div>
+            </div>
+            <div class="flex items-end gap-2">
+                <p class="text-3xl font-bold text-gray-800">{{ total_items_sold|floatformat:0 }}</p>
+                <span class="text-sm text-gray-400 mb-1">قطعة</span>
+            </div>
+            <div class="mt-4 w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                <div class="bg-blue-500 h-1.5 rounded-full" style="width: 70%"></div>
+            </div>
+        </div>
+
+        <!-- Transactions Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow group">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-medium text-gray-500">عمليات البيع</h3>
+                <div class="p-2 bg-teal-50 text-teal-600 rounded-lg group-hover:bg-teal-100 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+            </div>
+            <div class="flex items-end gap-2">
+                <p class="text-3xl font-bold text-gray-800">{{ total_sales_ops }}</p>
+                <span class="text-sm text-gray-400 mb-1">عملية</span>
+            </div>
+             <div class="mt-4 flex items-center gap-2 text-xs text-teal-600">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                <span>أداء جيد</span>
+            </div>
+        </div>
+
+        <!-- Users Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow group">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-medium text-gray-500">المستخدمين</h3>
+                <div class="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover:bg-pink-100 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                </div>
+            </div>
+             <div class="flex items-end gap-2">
+                <p class="text-3xl font-bold text-gray-800">{{ total_users }}</p>
+                <span class="text-sm text-gray-400 mb-1">مستخدم</span>
+            </div>
+             <div class="mt-4 flex -space-x-2 overflow-hidden px-1">
+                 <div class="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-gray-300"></div>
+                 <div class="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-gray-400"></div>
+                 <div class="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-gray-500"></div>
+             </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Interactive Top Products Widget -->
+    <div class="bg-white rounded-3xl shadow-lg shadow-gray-100 border border-gray-100 overflow-hidden relative">
+        <div class="p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6 border-b border-gray-50 bg-gray-50/50">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-orange-100 text-orange-600 rounded-xl">
+                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-gray-900">أكثر المنتجات مبيعاً</h3>
+                    <p class="text-sm text-gray-500">
+                        {% if date_from or date_to %}
+                            نتائج البحث حسب الفترة المحددة
+                        {% else %}
+                            المنتجات الأكثر طلباً (الإجمالي)
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            
+            <div class="relative w-full md:w-80 group">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                    <svg class="h-5 w-5 text-gray-400 group-focus-within:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <input type="text" id="widget-search" placeholder="ابحث عن منتج..." 
+                       class="w-full pl-4 pr-10 py-3 rounded-xl bg-white border-2 border-gray-100 focus:border-indigo-500 focus:ring-0 text-gray-700 placeholder-gray-400 transition-all shadow-sm">
+            </div>
+        </div>
+
+        <div class="relative group p-6 bg-gray-50/30">
+            <!-- Navigation Controls -->
+            <button onclick="scrollWidget('left')" class="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-white shadow-lg border border-gray-100 w-10 h-10 rounded-full flex items-center justify-center text-gray-600 hover:text-indigo-600 hover:scale-110 transition-all hidden md:flex opacity-0 group-hover:opacity-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+            </button>
+            <button onclick="scrollWidget('right')" class="absolute right-2 top-1/2 -translate-y-1/2 z-20 bg-white shadow-lg border border-gray-100 w-10 h-10 rounded-full flex items-center justify-center text-gray-600 hover:text-indigo-600 hover:scale-110 transition-all hidden md:flex opacity-0 group-hover:opacity-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+
+            <!-- Cards Container -->
+            <div id="products-track" class="flex overflow-x-auto pb-6 gap-5 snap-x snap-mandatory scrollbar-hide px-2 py-2" style="scroll-behavior: smooth;">
+                <!-- Cards injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: Inventory & Details Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Inventory Quick Stats -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <h3 class="font-bold text-gray-800 mb-6 flex items-center gap-2">
+                <span class="w-2 h-6 bg-yellow-400 rounded-full"></span>
+                ملخص المخزون
+            </h3>
+            <div class="space-y-4">
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-white rounded-lg shadow-sm text-teal-600">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                        </div>
+                        <span class="font-medium text-gray-700">المنتجات</span>
+                    </div>
+                    <span class="font-bold text-gray-900">{{ total_products }}</span>
+                </div>
+
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-white rounded-lg shadow-sm text-orange-600">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                        </div>
+                        <span class="font-medium text-gray-700">الموردين</span>
+                    </div>
+                    <span class="font-bold text-gray-900">{{ total_suppliers }}</span>
+                </div>
+
+                <div class="flex items-center justify-between p-4 bg-red-50 rounded-xl hover:bg-red-100 transition-colors border border-red-100">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-white rounded-lg shadow-sm text-red-600">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        </div>
+                        <span class="font-medium text-red-800">نواقص (تنبيه)</span>
+                    </div>
+                    <span class="font-bold text-red-800">{{ low_stock_count }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Transactions Table -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                    <span class="w-2 h-6 bg-indigo-500 rounded-full"></span>
+                    أحدث الحركات
+                </h3>
+                <a href="{% url 'transaction_list' %}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-full transition-colors">عرض السجل الكامل</a>
+            </div>
+            <div class="overflow-x-auto flex-1">
+                <table class="w-full text-right">
+                    <thead class="bg-gray-50 text-xs text-gray-500 font-semibold uppercase tracking-wider">
+                        <tr>
+                            <th class="px-6 py-4">المنتج</th>
+                            <th class="px-6 py-4">الحركة</th>
+                            <th class="px-6 py-4 text-center">الكمية</th>
+                            <th class="px-6 py-4 text-left">التوقيت</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for trans in recent_transactions %}
+                        <tr class="group hover:bg-gray-50 transition-colors">
+                            <td class="px-6 py-4">
+                                <div class="flex flex-col">
+                                    <span class="font-bold text-gray-800 group-hover:text-indigo-600 transition-colors">{{ trans.product.name }}</span>
+                                    <span class="text-xs text-gray-400 font-mono">{{ trans.product.sku }}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                {% if trans.transaction_type == 'IN' %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-200">
+                                        <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                                        إضافة
+                                    </span>
+                                {% elif trans.transaction_type == 'OUT' %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">
+                                        <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+                                        بيع
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-200">
+                                        مرتجع
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <span class="font-bold text-gray-800 bg-gray-100 px-2 py-1 rounded-lg text-sm">{{ trans.quantity|floatformat:1 }}</span>
+                            </td>
+                            <td class="px-6 py-4 text-left text-sm text-gray-500 font-medium">
+                                {{ trans.created_at|date:"h:i A" }}
+                                <span class="block text-xs text-gray-400">{{ trans.created_at|date:"Y/m/d" }}</span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="px-6 py-10 text-center text-gray-400 italic">لا توجد حركات مسجلة حديثاً</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- CSS for Hide Scrollbar -->
+<style>
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+    }
+    .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+</style>
+
+<!-- SCRIPTS for Widget -->
+<script>
+    const productsData = {{ products_widget_json|safe }};
+    const track = document.getElementById('products-track');
+    const searchInput = document.getElementById('widget-search');
+
+    function renderCards(filterText = '') {
+        track.innerHTML = '';
+        
+        const filtered = productsData.filter(p => 
+            p.name.toLowerCase().includes(filterText.toLowerCase()) || 
+            p.sku.toLowerCase().includes(filterText.toLowerCase())
+        );
+
+        if (filtered.length === 0) {
+            track.innerHTML = '<div class="w-full text-center py-12 text-gray-500 bg-gray-50 rounded-2xl border border-dashed border-gray-300">لا توجد منتجات مطابقة للبحث</div>';
+            return;
+        }
+
+        filtered.forEach(p => {
+            // Generate simple Sparkline bars HTML
+            const maxVal = Math.max(...p.history, 1);
+            const barsHtml = p.history.map(val => {
+                const heightPct = Math.max((val / maxVal) * 100, 10); // Minimum 10% height for visibility
+                const isActive = val > 0;
+                return `
+                    <div class="flex flex-col justify-end h-full group/bar relative">
+                        <div class="w-1.5 md:w-2 rounded-full mx-[2px] transition-all duration-300 ${isActive ? 'bg-indigo-500 opacity-80 group-hover/bar:opacity-100' : 'bg-gray-200'}" 
+                             style="height: ${heightPct}%">
+                        </div>
+                        ${isActive ? `<div class="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-1.5 py-0.5 rounded opacity-0 group-hover/bar:opacity-100 transition-opacity whitespace-nowrap z-10">${val}</div>` : ''}
+                    </div>`;
+            }).join('');
+
+            // Added 'a' tag structure for linking
+            const card = document.createElement('a');
+            card.href = p.url; // Use URL from JSON
+            card.className = "min-w-[300px] md:min-w-[340px] bg-white rounded-2xl shadow-sm border border-gray-100 p-6 snap-start flex flex-col justify-between hover:shadow-lg hover:border-indigo-100 hover:-translate-y-1 transition-all duration-300 cursor-pointer relative overflow-hidden group/card block";
+            
+            card.innerHTML = `
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-gradient-to-bl from-indigo-50 to-transparent rounded-full z-0 group-hover/card:scale-150 transition-transform duration-500"></div>
+                
+                <div class="relative z-10">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="overflow-hidden">
+                            <h4 class="font-bold text-gray-800 text-lg truncate w-full" title="${p.name}">${p.name}</h4>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-xs text-gray-500 font-mono bg-gray-100 px-2 py-0.5 rounded border border-gray-200">${p.sku}</span>
+                            </div>
+                        </div>
+                        <div class="text-left bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100 group-hover/card:bg-white group-hover/card:shadow-sm transition-all">
+                            <span class="block text-[10px] uppercase tracking-wider text-gray-400 font-semibold">المخزون</span>
+                            <span class="font-bold text-gray-700 ${p.stock <= 5 ? 'text-red-500' : ''} text-lg font-mono">${p.stock}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3 mb-6">
+                        <div class="bg-indigo-50/50 p-3 rounded-xl border border-indigo-50">
+                            <span class="flex items-center gap-1 text-xs text-indigo-500 font-medium mb-1">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                                تم بيعه
+                            </span>
+                            <span class="font-bold text-indigo-700 text-xl block">${p.sold}</span>
+                        </div>
+                        <div class="bg-emerald-50/50 p-3 rounded-xl border border-emerald-50">
+                             <span class="flex items-center gap-1 text-xs text-emerald-600 font-medium mb-1">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                الإيراد
+                            </span>
+                            <span class="font-bold text-emerald-700 text-xl block">${p.revenue.toLocaleString()}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-auto pt-4 border-t border-gray-100">
+                    <div class="flex justify-between items-end h-12">
+                        <span class="text-[10px] font-semibold text-gray-400 bg-gray-50 px-2 py-1 rounded">أخر 7 أيام</span>
+                        <div class="flex items-end h-10 gap-0.5">
+                            ${barsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+            track.appendChild(card);
+        });
+    }
+
+    // Initial Render
+    renderCards();
+
+    // Search Logic
+    searchInput.addEventListener('input', (e) => {
+        renderCards(e.target.value);
+    });
+
+    // Horizontal Scroll Logic
+    function scrollWidget(direction) {
+        const scrollAmount = 360; // Card width + gap
+        if (direction === 'left') {
+            track.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+        } else {
+            track.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+        }
+    }
+</script>
+{% endblock %}

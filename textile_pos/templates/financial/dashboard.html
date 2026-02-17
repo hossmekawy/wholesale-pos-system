@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}الإدارة المالية{% endblock %}
+
+{% block content %}
+<div class="space-y-8 animate-fade-in-up">
+    <!-- Top Header & Actions -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                <span class="bg-teal-100 text-teal-600 p-2 rounded-lg"><i class="fas fa-wallet"></i></span>
+                الإدارة المالية
+            </h2>
+            <p class="text-gray-500 mt-1 mr-12 text-sm">نظرة عامة على السيولة، الخزائن، وحركة الأموال.</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="{% url 'financial:all_transactions' %}" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-600 hover:text-white transition-all duration-300 font-bold shadow-sm hover:shadow-md">
+                <i class="fas fa-list-ul ms-2"></i> سجل العمليات
+            </a>
+            <a href="{% url 'financial:shift_history' %}" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all duration-300 font-bold shadow-sm">
+                <i class="fas fa-history text-gray-500 ms-2"></i> سجل الشيفتات
+            </a>
+            <a href="{% url 'financial:add_transaction' %}?type=EXPENSE" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-600 hover:text-white transition-all duration-300 font-bold shadow-sm hover:shadow-md">
+                <i class="fas fa-arrow-up transform rotate-45 ms-2"></i> تسجيل مصروف
+            </a>
+            <a href="{% url 'financial:add_transaction' %}?type=INCOME" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-600 hover:text-white transition-all duration-300 font-bold shadow-sm hover:shadow-md">
+                <i class="fas fa-arrow-down transform rotate-45 ms-2"></i> تسجيل إيراد
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Total Liquidity Card -->
+        <div class="relative bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-2xl p-6 shadow-lg shadow-blue-200 overflow-hidden group">
+            <div class="relative z-10 flex flex-col h-full justify-between">
+                <div>
+                    <h6 class="text-blue-100 font-medium mb-1">إجمالي السيولة النقدية</h6>
+                    <p class="text-xs text-blue-200 opacity-80">كاش بالدرج + الخزنة الرئيسية</p>
+                </div>
+                <h3 class="text-3xl font-bold mt-4 font-mono tracking-tight">{{ total_cash|intcomma }} <span class="text-lg font-normal opacity-70">ج.م</span></h3>
+            </div>
+            <!-- Decorative Icon -->
+            <div class="absolute -right-6 -bottom-6 text-white opacity-10 transform rotate-12 group-hover:scale-110 transition-transform duration-500">
+                <i class="fas fa-coins text-9xl"></i>
+            </div>
+        </div>
+
+        <!-- Vodafone Cash Card -->
+        <div class="relative bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow group">
+            <div class="flex items-center justify-between mb-4">
+                <div class="w-12 h-12 bg-red-50 rounded-xl flex items-center justify-center text-red-600 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                    <i class="fas fa-mobile-alt text-xl"></i>
+                </div>
+                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">محفظة إلكترونية</span>
+            </div>
+            <h6 class="text-gray-500 font-medium text-sm">رصيد فودافون كاش</h6>
+            <h3 class="text-2xl font-bold text-gray-800 mt-1 font-mono">{{ total_vodafone|intcomma }} <span class="text-sm text-gray-400 font-sans">ج.م</span></h3>
+        </div>
+
+        <!-- InstaPay Card -->
+        <div class="relative bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow group">
+            <div class="flex items-center justify-between mb-4">
+                <div class="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                    <i class="fas fa-university text-xl"></i>
+                </div>
+                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">بنوك</span>
+            </div>
+            <h6 class="text-gray-500 font-medium text-sm">رصيد إنستا باي</h6>
+            <h3 class="text-2xl font-bold text-gray-800 mt-1 font-mono">{{ total_instapay|intcomma }} <span class="text-sm text-gray-400 font-sans">ج.م</span></h3>
+        </div>
+
+        <!-- Shift Status Card -->
+        <div class="relative bg-gray-900 text-white rounded-2xl p-6 shadow-lg overflow-hidden">
+            <div class="relative z-10 flex flex-col h-full items-center justify-center text-center">
+                {% if current_shift %}
+                    <div class="inline-flex items-center px-3 py-1 rounded-full bg-green-500/20 text-green-400 text-xs font-bold mb-3 border border-green-500/30">
+                        <span class="w-2 h-2 rounded-full bg-green-500 me-2 animate-pulse"></span>
+                        شيفت مفتوح
+                    </div>
+                    <p class="text-gray-400 text-sm mb-4">منذ {{ current_shift.start_time|timesince }}</p>
+                    <a href="{% url 'financial:close_shift' current_shift.id %}" class="w-full py-2.5 bg-white text-gray-900 rounded-xl font-bold hover:bg-gray-100 transition shadow-lg transform hover:-translate-y-0.5">
+                        إغلاق الشيفت
+                    </a>
+                {% else %}
+                    <div class="inline-flex items-center px-3 py-1 rounded-full bg-gray-700 text-gray-400 text-xs font-bold mb-3">
+                        <span class="w-2 h-2 rounded-full bg-gray-500 me-2"></span>
+                        مغلق
+                    </div>
+                    <p class="text-gray-400 text-sm mb-4">لا يوجد شيفت نشط حالياً</p>
+                    <a href="{% url 'financial:start_shift' %}" class="w-full py-2.5 bg-teal-500 text-white rounded-xl font-bold hover:bg-teal-400 transition shadow-lg transform hover:-translate-y-0.5">
+                        بدء شيفت جديد
+                    </a>
+                {% endif %}
+            </div>
+            <!-- Background Pattern -->
+            <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 20px 20px;"></div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+        <!-- Accounts List Section (Takes 2 columns on large screens) -->
+        <div class="xl:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-full">
+            <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                    <h5 class="font-bold text-gray-800 text-lg">الحسابات والمحافظ</h5>
+                    <p class="text-gray-400 text-sm">أرصدة جميع الحسابات المسجلة بالنظام</p>
+                </div>
+                <!-- Add Account Button -->
+                <a href="{% url 'admin:financial_account_add' %}" target="_blank" class="inline-flex items-center px-4 py-2 bg-gray-50 text-gray-700 rounded-lg hover:bg-gray-100 border border-gray-200 transition text-sm font-bold group">
+                    <i class="fas fa-plus text-teal-500 group-hover:text-teal-600 ms-2 transition-colors"></i> إضافة حساب
+                </a>
+            </div>
+            
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for account in accounts %}
+                <div class="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-teal-100 hover:shadow-md hover:bg-teal-50/10 transition-all duration-300 group">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl shadow-sm
+                            {% if account.account_type == 'CASH_DRAWER' %} bg-green-100 text-green-600
+                            {% elif account.account_type == 'SAFE' %} bg-blue-100 text-blue-600
+                            {% elif account.account_type == 'VODAFONE_CASH' %} bg-red-100 text-red-600
+                            {% elif account.account_type == 'INSTAPAY' %} bg-purple-100 text-purple-600
+                            {% else %} bg-gray-100 text-gray-600 {% endif %}">
+                            
+                            {% if account.account_type == 'CASH_DRAWER' %} <i class="fas fa-cash-register"></i>
+                            {% elif account.account_type == 'SAFE' %} <i class="fas fa-shield-alt"></i>
+                            {% elif account.account_type == 'VODAFONE_CASH' %} <i class="fas fa-mobile-alt"></i>
+                            {% elif account.account_type == 'INSTAPAY' %} <i class="fas fa-university"></i>
+                            {% else %} <i class="fas fa-wallet"></i> {% endif %}
+                        </div>
+                        <div>
+                            <h6 class="font-bold text-gray-800 group-hover:text-teal-700 transition">{{ account.name }}</h6>
+                            <span class="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">{{ account.get_account_type_display }}</span>
+                        </div>
+                    </div>
+                    <div class="text-left">
+                        <span class="block font-bold text-lg font-mono {% if account.balance < 0 %}text-red-600{% else %}text-gray-800{% endif %}">
+                            {{ account.balance|intcomma }}
+                        </span>
+                        <span class="text-xs text-gray-400">EGP</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Recent Activity Feed -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-full">
+            <div class="px-6 py-5 border-b border-gray-100">
+                <h5 class="font-bold text-gray-800 text-lg">أحدث العمليات</h5>
+            </div>
+            <div class="flex-1 overflow-y-auto max-h-[500px] p-2 custom-scrollbar">
+                {% if recent_transactions %}
+                    <div class="space-y-2">
+                        {% for trans in recent_transactions %}
+                        <div class="flex items-start gap-3 p-3 rounded-xl hover:bg-gray-50 transition border border-transparent hover:border-gray-100">
+                            <!-- Icon -->
+                            <div class="mt-1 flex-shrink-0">
+                                {% if trans.transaction_type == 'INCOME' or trans.transaction_type == 'DEPOSIT' or trans.transaction_type == 'SALE' %}
+                                    <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                        <i class="fas fa-arrow-down text-xs"></i>
+                                    </div>
+                                {% elif trans.transaction_type == 'TRANSFER' %}
+                                    <div class="w-8 h-8 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center">
+                                        <i class="fas fa-exchange-alt text-xs"></i>
+                                    </div>
+                                {% else %}
+                                    <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+                                        <i class="fas fa-arrow-up text-xs"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Content -->
+                            <div class="flex-1 min-w-0">
+                                <div class="flex justify-between items-start">
+                                    <p class="text-sm font-bold text-gray-800 truncate">{{ trans.get_transaction_type_display }}</p>
+                                    <span class="text-sm font-bold font-mono {% if trans.transaction_type == 'INCOME' or trans.transaction_type == 'DEPOSIT' or trans.transaction_type == 'SALE' %}text-emerald-600{% else %}text-rose-600{% endif %}">
+                                        {% if trans.transaction_type == 'INCOME' or trans.transaction_type == 'DEPOSIT' or trans.transaction_type == 'SALE' %}+{% else %}-{% endif %}{{ trans.amount|intcomma }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-gray-500 line-clamp-1 mt-0.5">{{ trans.description }}</p>
+                                <div class="flex items-center justify-between mt-2">
+                                    <span class="text-[10px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{{ trans.account.name }}</span>
+                                    <span class="text-[10px] text-gray-400">{{ trans.created_at|timesince }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="flex flex-col items-center justify-center h-48 text-gray-400">
+                        <i class="fas fa-inbox text-4xl mb-3 opacity-20"></i>
+                        <p class="text-sm">لا توجد عمليات حديثة</p>
+                    </div>
+                {% endif %}
+            </div>
+            <div class="p-4 border-t border-gray-100 bg-gray-50 rounded-b-2xl">
+                <a href="{% url 'financial:all_transactions' %}" class="block text-center text-sm font-bold text-teal-600 hover:text-teal-700">
+                    عرض كل العمليات <i class="fas fa-arrow-left text-xs ms-1"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #d1d5db; 
+        border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #9ca3af; 
+    }
+    
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+        animation: fadeInUp 0.4s ease-out;
+    }
+</style>
+{% endblock %}

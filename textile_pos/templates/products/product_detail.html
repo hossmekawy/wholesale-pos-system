@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    
+    <!-- Header with Back Button -->
+    <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+            <a href="{% url 'product_list' %}" class="p-2 text-gray-500 bg-white rounded-lg hover:bg-gray-100 border border-gray-200 shadow-sm transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            </a>
+            <h2 class="text-2xl font-bold text-gray-800">تفاصيل المنتج</h2>
+        </div>
+        
+        <div class="flex gap-3">
+            <a href="{% url 'product_update' product.pk %}" class="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow-sm">
+                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                تعديل
+            </a>
+            <a href="{% url 'product_delete' product.pk %}" class="flex items-center px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition shadow-sm">
+                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                حذف
+            </a>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Main Info Card -->
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <span class="text-sm text-gray-500 block mb-1">الاسم</span>
+                        <h1 class="text-2xl font-bold text-gray-800">{{ product.name }}</h1>
+                    </div>
+                    <div class="bg-gray-100 px-3 py-1 rounded text-sm font-mono text-gray-600 border border-gray-200">
+                        {{ product.sku }}
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-6 mt-6 pt-6 border-t border-gray-100">
+                    <div>
+                        <span class="text-sm text-gray-500 block">القسم</span>
+                        <span class="font-medium text-gray-800">{{ product.category.name|default:"-" }}</span>
+                    </div>
+                    <div>
+                        <span class="text-sm text-gray-500 block">المورد</span>
+                        <span class="font-medium text-gray-800">{{ product.supplier.name|default:"-" }}</span>
+                    </div>
+                    <div>
+                        <span class="text-sm text-gray-500 block">الحالة</span>
+                        {% if product.is_active %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                            نشط ومتاح للبيع
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                            غير نشط
+                        </span>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <span class="text-sm text-gray-500 block">تاريخ الإضافة</span>
+                        <span class="font-medium text-gray-800">{{ product.created_at|date:"Y-m-d" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Specifications Card -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b">مواصفات القماش</h3>
+                <div class="grid grid-cols-3 gap-4">
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">الخامة</span>
+                        <span class="font-semibold text-gray-700">{{ product.material|default:"-" }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">النقشة</span>
+                        <span class="font-semibold text-gray-700">{{ product.pattern|default:"-" }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">اللون</span>
+                        <span class="font-semibold text-gray-700">{{ product.color|default:"-" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Info (Stock & Price) -->
+        <div class="space-y-6">
+            
+            <!-- Stock Card -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
+                <div class="relative z-10">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">المخزون الحالي</h3>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-4xl font-bold {% if product.is_low_stock %}text-red-600{% else %}text-teal-600{% endif %}">
+                            {{ product.stock_quantity }}
+                        </span>
+                        <span class="text-gray-500 font-medium">{{ product.get_unit_measure_display }}</span>
+                    </div>
+                    
+                    {% if product.is_low_stock %}
+                    <div class="mt-4 p-3 bg-red-50 text-red-700 text-sm rounded-lg flex items-center">
+                        <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        تنبيه: الكمية أقل من الحد الأدنى ({{ product.low_stock_threshold }})
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Pricing Card -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-4 bg-gray-50 border-b border-gray-100">
+                    <h3 class="text-lg font-semibold text-gray-800">قائمة الأسعار</h3>
+                </div>
+                <div class="divide-y divide-gray-100">
+                    <div class="p-4 flex justify-between items-center">
+                        <span class="text-gray-600 text-sm">سعر التكلفة</span>
+                        <span class="font-mono font-medium text-gray-500">{{ product.cost_price }}</span>
+                    </div>
+                    <div class="p-4 flex justify-between items-center bg-green-50">
+                        <span class="text-green-800 font-medium">سعر الجملة</span>
+                        <span class="font-mono font-bold text-green-700 text-lg">{{ product.price_wholesale }}</span>
+                    </div>
+                    <div class="p-4 flex justify-between items-center">
+                        <span class="text-gray-600">نص جملة</span>
+                        <span class="font-mono font-bold text-gray-800">{{ product.price_semi_wholesale }}</span>
+                    </div>
+                    <div class="p-4 flex justify-between items-center">
+                        <span class="text-gray-600">سعر قطاعي</span>
+                        <span class="font-mono font-bold text-gray-800">{{ product.price_retail }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    
+    <div class="flex items-center gap-3 mb-6">
+        <div class="p-3 bg-gray-800 text-white rounded-lg">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        </div>
+        <h2 class="text-2xl font-bold text-gray-800">إعدادات النظام والفواتير</h2>
+    </div>
+
+    {% if messages %}
+    {% for message in messages %}
+    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4" role="alert">
+        <strong class="font-bold">تم بنجاح!</strong>
+        <span class="block sm:inline">{{ message }}</span>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+        {% csrf_token %}
+        
+        <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+            
+            <!-- القسم الأيمن: البيانات -->
+            <div class="space-y-6">
+                <h3 class="text-lg font-semibold text-teal-700 border-b pb-2">بيانات المحل (رأس الفاتورة)</h3>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">اسم المحل</label>
+                    {{ form.shop_name }}
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">أرقام الهاتف</label>
+                    {{ form.phone }}
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">العنوان</label>
+                    {{ form.address }}
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">لوجو الفاتورة</label>
+                    {{ form.logo_upload }}
+                    <p class="text-xs text-gray-500 mt-1">سيتم تحويل الصورة وحفظها ككود Base64</p>
+                </div>
+            </div>
+
+            <!-- القسم الأيسر: ذيل الفاتورة وإعدادات الطباعة -->
+            <div class="space-y-6">
+                <h3 class="text-lg font-semibold text-teal-700 border-b pb-2">إعدادات الطباعة</h3>
+
+                <!-- Printer Selection (New Integrated Section) -->
+                <div class="bg-teal-50 p-4 rounded-lg border border-teal-200">
+                    <label class="block text-sm font-bold text-teal-800 mb-2">
+                        <i class="fas fa-print ml-1"></i> الطابعة الأساسية (Direct Print)
+                    </label>
+                    <select name="printer_name" class="w-full border border-gray-300 rounded-md p-2 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-gray-700">
+                        <option value="">-- اختر طابعة --</option>
+                        {% for printer in available_printers %}
+                            <option value="{{ printer }}" {% if form.instance.printer_name == printer %}selected{% endif %}>
+                                {{ printer }}
+                            </option>
+                        {% endfor %}
+                        <!-- If stored printer is not in list (e.g. offline), show it anyway -->
+                        {% if form.instance.printer_name and form.instance.printer_name not in available_printers %}
+                            <option value="{{ form.instance.printer_name }}" selected>{{ form.instance.printer_name }} (غير متصلة حالياً)</option>
+                        {% endif %}
+                    </select>
+                    <p class="text-xs text-teal-600 mt-1">يجب أن تكون الطابعة معرفة على الجهاز الذي يعمل عليه السيرفر</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">سياسة الاسترجاع (الفوتر)</label>
+                    {{ form.return_policy }}
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">رسالة الشكر</label>
+                    {{ form.thank_you_text }}
+                </div>
+
+                <div class="p-4 bg-gray-50 rounded-lg border border-gray-200 mt-4 space-y-4">
+                    <div class="flex items-center gap-3">
+                        {{ form.show_qr }}
+                        <label class="text-sm font-medium text-gray-700">طباعة QR Code أسفل الفاتورة</label>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">رابط الـ QR (اختياري)</label>
+                        {{ form.qr_link }}
+                        <p class="text-xs text-gray-500 mt-1">اتركه فارغاً لعرض رقم الفاتورة في الـ QR</p>
+                    </div>
+                </div>
+
+                <!-- معاينة اللوجو الحالي -->
+                {% if setting.logo_base64 %}
+                <div class="mt-6 text-center">
+                    <p class="text-sm text-gray-500 mb-2">اللوجو الحالي:</p>
+                    <img src="{{ setting.logo_base64 }}" class="h-24 mx-auto border rounded p-1">
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="bg-gray-50 px-6 py-4 flex justify-end">
+            <button type="submit" class="px-6 py-2 bg-teal-600 text-white font-bold rounded-lg hover:bg-teal-700 transition shadow-sm">
+                حفظ التعديلات
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

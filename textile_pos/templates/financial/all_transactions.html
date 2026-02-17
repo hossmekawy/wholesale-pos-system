@@ -1,0 +1,329 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}سجل العمليات الشامل{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-fade-in-up">
+    
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                <span class="bg-indigo-100 text-indigo-600 p-2 rounded-lg"><i class="fas fa-list-ul"></i></span>
+                سجل العمليات الشامل
+            </h2>
+            <p class="text-gray-500 mt-1 text-sm">عرض وتحليل جميع الحركات المالية (إيرادات، مصروفات، مبيعات).</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <!-- Direct Print Buttons -->
+            <button onclick="printReport('a4')" class="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition font-bold flex items-center gap-2 shadow-sm group">
+                <div class="w-6 h-6 rounded-lg bg-red-50 text-red-500 flex items-center justify-center group-hover:bg-red-100 transition">
+                    <i class="fas fa-file-pdf text-xs"></i>
+                </div>
+                <span>تقرير A4</span>
+            </button>
+
+            <button onclick="printReport('thermal')" class="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 hover:border-gray-300 transition font-bold flex items-center gap-2 shadow-sm group">
+                <div class="w-6 h-6 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center group-hover:bg-gray-200 transition">
+                    <i class="fas fa-receipt text-xs"></i>
+                </div>
+                <span>إيصال</span>
+            </button>
+
+            <a href="{% url 'financial:add_transaction' %}" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition font-bold shadow-lg shadow-indigo-200 flex items-center gap-2">
+                <i class="fas fa-plus"></i> 
+                <span>عملية جديدة</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Cards (Top Section) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <!-- Total Income -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden group hover:border-emerald-200 transition-all">
+            <div class="flex justify-between items-start z-10 relative">
+                <div>
+                    <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">إجمالي الدخل (مبيعات + إيراد)</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 font-mono">{{ total_income|intcomma }} <span class="text-sm text-gray-400">ج.م</span></h3>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center text-lg">
+                    <i class="fas fa-arrow-down"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center gap-2 text-xs text-gray-400">
+                <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-bold">{{ stats.count_income|add:stats.count_sales }}</span> عملية واردة
+            </div>
+        </div>
+
+        <!-- Total Expense -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden group hover:border-red-200 transition-all">
+            <div class="flex justify-between items-start z-10 relative">
+                <div>
+                    <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">إجمالي المصروفات</p>
+                    <h3 class="text-2xl font-bold text-red-600 font-mono">{{ total_expense|intcomma }} <span class="text-sm text-gray-400">ج.م</span></h3>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-red-50 text-red-500 flex items-center justify-center text-lg">
+                    <i class="fas fa-arrow-up"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center gap-2 text-xs text-gray-400">
+                <span class="bg-red-50 text-red-700 px-2 py-0.5 rounded-md font-bold">{{ stats.count_expense }}</span> عملية منصرفة
+            </div>
+        </div>
+
+        <!-- Net Flow -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden group hover:border-blue-200 transition-all">
+            <div class="flex justify-between items-start z-10 relative">
+                <div>
+                    <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">صافي التدفق (للفترة)</p>
+                    <h3 class="text-2xl font-bold {% if net_flow >= 0 %}text-blue-600{% else %}text-red-600{% endif %} font-mono" dir="ltr">
+                        {{ net_flow|intcomma }} <span class="text-sm text-gray-400">EGP</span>
+                    </h3>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center text-lg">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center gap-2 text-xs text-gray-400">
+                الفرق بين الوارد والمنصرف
+            </div>
+        </div>
+
+        <!-- Operations Count -->
+        <div class="bg-gradient-to-br from-gray-800 to-gray-900 text-white p-5 rounded-2xl shadow-lg relative overflow-hidden">
+            <div class="flex justify-between items-start z-10 relative">
+                <div>
+                    <p class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1">عدد العمليات الكلي</p>
+                    <h3 class="text-3xl font-bold text-white font-mono">{{ stats.count_total }}</h3>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-lg">
+                    <i class="fas fa-database"></i>
+                </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-2 text-[10px] text-gray-300">
+                <div><i class="fas fa-shopping-cart text-yellow-400 me-1"></i> مبيعات: {{ stats.count_sales }}</div>
+                <div><i class="fas fa-file-invoice-dollar text-red-400 me-1"></i> مصروف: {{ stats.count_expense }}</div>
+            </div>
+            <!-- BG Pattern -->
+             <div class="absolute -bottom-4 -right-4 text-white opacity-5 text-6xl transform -rotate-12">
+                <i class="fas fa-layer-group"></i>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Filters Section -->
+    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+        <form method="get" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <!-- Date From -->
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-1">من تاريخ</label>
+                <input type="date" name="date_from" value="{{ date_from }}" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 text-sm">
+            </div>
+            
+            <!-- Date To -->
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-1">إلى تاريخ</label>
+                <input type="date" name="date_to" value="{{ date_to }}" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 text-sm">
+            </div>
+
+            <!-- Transaction Type -->
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-1">نوع العملية</label>
+                <select name="type" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 text-sm">
+                    <option value="">-- كل الأنواع --</option>
+                    {% for key, val in transaction_types %}
+                    <option value="{{ key }}" {% if selected_type == key %}selected{% endif %}>{{ val }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Account -->
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-1">الحساب</label>
+                <select name="account" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 text-sm">
+                    <option value="">-- كل الحسابات --</option>
+                    {% for acc in accounts %}
+                    <option value="{{ acc.id }}" {% if selected_account == acc.id %}selected{% endif %}>{{ acc.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Filter Buttons -->
+            <div class="flex gap-2">
+                <button type="submit" class="flex-1 bg-indigo-600 text-white py-2 rounded-xl hover:bg-indigo-700 transition font-bold text-sm shadow-md">
+                    <i class="fas fa-filter me-1"></i> تصفية
+                </button>
+                <a href="{% url 'financial:all_transactions' %}" class="px-3 py-2 bg-gray-100 text-gray-600 rounded-xl hover:bg-gray-200 transition text-sm flex items-center justify-center" title="مسح الفلاتر">
+                    <i class="fas fa-times"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Transactions List Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-right">
+                <thead class="bg-gray-50 border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">#</th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">النوع</th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">الحساب</th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">الوصف</th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">بواسطة</th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase">التاريخ والوقت</th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-left">المبلغ</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                    {% for trans in page_obj %}
+                    <tr class="hover:bg-gray-50/50 transition duration-150 group">
+                        <td class="px-6 py-4 text-sm text-gray-400 font-mono">{{ trans.id }}</td>
+                        
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border
+                                {% if trans.transaction_type == 'SALE' %} bg-emerald-50 text-emerald-700 border-emerald-100
+                                {% elif trans.transaction_type == 'EXPENSE' %} bg-red-50 text-red-700 border-red-100
+                                {% elif trans.transaction_type == 'INCOME' %} bg-blue-50 text-blue-700 border-blue-100
+                                {% elif trans.transaction_type == 'WITHDRAWAL' %} bg-orange-50 text-orange-700 border-orange-100
+                                {% elif trans.transaction_type == 'TRANSFER' %} bg-purple-50 text-purple-700 border-purple-100
+                                {% else %} bg-gray-50 text-gray-700 border-gray-100 {% endif %}">
+                                
+                                {% if trans.transaction_type == 'SALE' %}<i class="fas fa-shopping-cart"></i>
+                                {% elif trans.transaction_type == 'EXPENSE' %}<i class="fas fa-file-invoice"></i>
+                                {% elif trans.transaction_type == 'INCOME' %}<i class="fas fa-hand-holding-usd"></i>
+                                {% elif trans.transaction_type == 'TRANSFER' %}<i class="fas fa-exchange-alt"></i>
+                                {% endif %}
+                                
+                                {{ trans.get_transaction_type_display }}
+                            </span>
+                        </td>
+                        
+                        <td class="px-6 py-4 text-sm font-bold text-gray-700">
+                            {{ trans.account.name }}
+                            {% if trans.to_account %}
+                            <i class="fas fa-arrow-left text-xs mx-1 text-gray-400"></i> {{ trans.to_account.name }}
+                            {% endif %}
+                        </td>
+                        
+                        <td class="px-6 py-4 text-sm text-gray-600 max-w-xs truncate" title="{{ trans.description }}">
+                            {{ trans.description }}
+                        </td>
+                        
+                        <td class="px-6 py-4 text-sm">
+                            <div class="flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-xs text-gray-500 font-bold uppercase">
+                                    {{ trans.created_by.username|slice:":1" }}
+                                </div>
+                                <span class="text-gray-600">{{ trans.created_by.username }}</span>
+                            </div>
+                        </td>
+
+                        <td class="px-6 py-4 text-sm text-gray-500">
+                            <div class="flex flex-col">
+                                <span class="font-bold text-gray-700">{{ trans.created_at|date:"Y-m-d" }}</span>
+                                <span class="text-xs">{{ trans.created_at|date:"h:i A" }}</span>
+                            </div>
+                        </td>
+                        
+                        <td class="px-6 py-4 text-left">
+                            <span class="font-mono font-bold text-base
+                                {% if trans.transaction_type in 'SALE,INCOME,DEPOSIT' %} text-emerald-600
+                                {% elif trans.transaction_type in 'EXPENSE,WITHDRAWAL' %} text-red-600
+                                {% else %} text-gray-700 {% endif %}">
+                                {% if trans.transaction_type in 'SALE,INCOME,DEPOSIT' %}+{% else %}-{% endif %}{{ trans.amount|intcomma }}
+                            </span>
+                            <span class="text-xs text-gray-400 font-sans ms-1">EGP</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="px-6 py-12 text-center">
+                            <div class="flex flex-col items-center justify-center text-gray-400">
+                                <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
+                                    <i class="fas fa-search text-2xl opacity-50"></i>
+                                </div>
+                                <p class="font-bold text-gray-500">لا توجد عمليات تطابق البحث</p>
+                                <p class="text-sm mt-1">جرب تغيير الفلاتر أو التاريخ</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <div class="bg-gray-50 px-6 py-4 border-t border-gray-100 flex items-center justify-between">
+            <div class="text-sm text-gray-500">
+                عرض {{ page_obj.start_index }} إلى {{ page_obj.end_index }} من أصل {{ page_obj.paginator.count }} عملية
+            </div>
+            <div class="flex gap-1">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_type %}&type={{ selected_type }}{% endif %}{% if selected_account %}&account={{ selected_account }}{% endif %}" 
+                   class="px-3 py-1 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-600 text-sm font-medium transition">
+                    السابق
+                </a>
+                {% endif %}
+
+                <span class="px-3 py-1 bg-indigo-600 text-white rounded-lg text-sm font-bold shadow-sm">
+                    {{ page_obj.number }}
+                </span>
+
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_type %}&type={{ selected_type }}{% endif %}{% if selected_account %}&account={{ selected_account }}{% endif %}" 
+                   class="px-3 py-1 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-600 text-sm font-medium transition">
+                    التالي
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Print Logic -->
+<script>
+    function printReport(style) {
+        // Get current URL parameters (search filters)
+        const params = new URLSearchParams(window.location.search);
+        
+        // Add style parameter
+        params.set('style', style);
+        
+        // Construct the new URL
+        const printUrl = "{% url 'financial:print_all_transactions' %}?" + params.toString();
+        
+        // Open in new window
+        window.open(printUrl, '_blank', 'width=1000,height=800');
+    }
+</script>
+
+<style>
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #d1d5db; 
+        border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #9ca3af; 
+    }
+    
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+        animation: fadeInUp 0.4s ease-out;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,246 @@
+{% extends 'base.html' %}
+{% load widget_tweaks %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="min-h-[80vh] flex items-center justify-center p-4 bg-gray-50/50">
+    <div class="bg-white rounded-2xl shadow-xl border border-gray-100 w-full max-w-5xl overflow-hidden">
+        
+        <!-- Header -->
+        <div class="bg-white px-8 py-5 border-b border-gray-100 flex justify-between items-center sticky top-0 z-10">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-3">
+                    <div class="w-10 h-10 bg-teal-100 text-teal-600 rounded-xl flex items-center justify-center">
+                        <i class="fa-solid fa-cube"></i>
+                    </div>
+                    {{ title }}
+                </h2>
+                <p class="text-sm text-gray-500 mt-1 mr-14">إدخال مواصفات وتفاصيل المنتج الجديد</p>
+            </div>
+            <a href="{% url 'product_list' %}" class="text-gray-400 hover:text-red-500 transition-colors bg-gray-50 hover:bg-red-50 p-2 rounded-full w-10 h-10 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </a>
+        </div>
+
+        <!-- Form -->
+        <form method="post" class="p-8 space-y-8" enctype="multipart/form-data" id="productForm">
+            {% csrf_token %}
+            
+            {% if form.non_field_errors %}
+            <div class="bg-red-50 border-r-4 border-red-500 text-red-700 p-4 rounded-lg shadow-sm flex items-start gap-3">
+                <i class="fa-solid fa-circle-exclamation mt-1"></i>
+                <div>{{ form.non_field_errors }}</div>
+            </div>
+            {% endif %}
+
+            <!-- Section 1: Basic Information -->
+            <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100">
+                <h3 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b border-gray-200 pb-3">
+                    <span class="text-teal-600">01.</span> البيانات الأساسية
+                </h3>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Name -->
+                    <div class="col-span-1 lg:col-span-2">
+                        <label class="block text-sm font-bold text-gray-700 mb-2">اسم المنتج <span class="text-red-500">*</span></label>
+                        {{ form.name }}
+                        {% if form.name.errors %}<p class="text-red-500 text-xs mt-1 font-bold">{{ form.name.errors.0 }}</p>{% endif %}
+                    </div>
+
+                    <!-- SKU -->
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">كود المنتج (SKU) <span class="text-red-500">*</span></label>
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                {{ form.sku }} 
+                                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                                    <i class="fa-solid fa-barcode"></i>
+                                </div>
+                            </div>
+                            <button type="button" onclick="generateAutoSKU()" class="bg-white border border-gray-300 text-gray-700 hover:bg-teal-50 hover:text-teal-600 hover:border-teal-200 px-4 py-2 rounded-lg font-bold text-sm transition-all flex items-center gap-2 whitespace-nowrap shadow-sm group">
+                                <i class="fa-solid fa-wand-magic-sparkles text-gray-400 group-hover:text-teal-500"></i>
+                                تلقائي
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-1.5 flex items-center gap-1">
+                            <i class="fa-solid fa-circle-info text-teal-500"></i>
+                            <span>اتركه فارغاً ليتم ملؤه تلقائياً عند الحفظ (التالي: <b dir="ltr">{{ next_sku|default:"--" }}</b>)</span>
+                        </p>
+                        {% if form.sku.errors %}<p class="text-red-500 text-xs mt-1 font-bold">{{ form.sku.errors.0 }}</p>{% endif %}
+                    </div>
+
+                    <!-- Category -->
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">القسم (Category)</label>
+                        {{ form.category }}
+                    </div>
+
+                    <!-- Supplier -->
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">المورد</label>
+                        {{ form.supplier }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Details -->
+            <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100">
+                <h3 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b border-gray-200 pb-3">
+                    <span class="text-indigo-600">02.</span> المواصفات الفنية
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-600 mb-2">الخامة</label>
+                        {{ form.material }}
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-600 mb-2">النقشة</label>
+                        {{ form.pattern }}
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-600 mb-2">اللون</label>
+                        {{ form.color }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Pricing -->
+            <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100">
+                <h3 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b border-gray-200 pb-3">
+                    <span class="text-green-600">03.</span> سياسة التسعير
+                </h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm relative group focus-within:border-gray-400 focus-within:ring-2 focus-within:ring-gray-100 transition-all">
+                        <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">سعر التكلفة</label>
+                        {{ form.cost_price }}
+                    </div>
+                    <div class="bg-teal-50 p-4 rounded-xl border border-teal-100 shadow-sm relative group focus-within:border-teal-300 focus-within:ring-2 focus-within:ring-teal-100 transition-all">
+                        <label class="block text-xs font-bold text-teal-700 mb-1 uppercase tracking-wider">سعر البيع (قطاعي)</label>
+                        {{ form.price_retail }}
+                        <div class="absolute top-4 left-4 text-teal-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <i class="fa-solid fa-tag"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm relative">
+                        <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">نص جملة</label>
+                        {{ form.price_semi_wholesale }}
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm relative">
+                        <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">جملة</label>
+                        {{ form.price_wholesale }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 4: Inventory Settings -->
+            <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100">
+                <h3 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b border-gray-200 pb-3">
+                    <span class="text-orange-600">04.</span> إعدادات المخزون
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                    
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">وحدة القياس</label>
+                        {{ form.unit_measure }}
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-2">تنبيه النواقص (Low Stock)</label>
+                        {{ form.low_stock_threshold }}
+                        <p class="text-[10px] text-gray-400 mt-1">يظهر تحذير عندما يقل الرصيد عن هذا الرقم</p>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 flex items-center gap-4 shadow-sm h-full">
+                        <div class="scale-125 mr-2">
+                            {{ form.is_active }}
+                        </div>
+                        <div>
+                            <label class="font-bold text-gray-800 block pointer-events-none">نشط (متاح للبيع)</label>
+                            <p class="text-xs text-gray-500 mt-0.5">إلغاء التحديد يخفي المنتج من شاشة الكاشير</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Info Box -->
+                <div class="mt-6 bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3 items-start">
+                    <div class="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-info text-sm"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-blue-800">إدارة الكميات والرصيد</h4>
+                        <p class="text-xs text-blue-700 mt-1 leading-relaxed">
+                            لا يتم إدخال الكمية الابتدائية من هذه الشاشة. بعد حفظ المنتج، يمكنك إضافة الرصيد عبر:
+                            <br>
+                            1. <b>حركات المخزن:</b> تسجيل فاتورة شراء (وارد).
+                            <br>
+                            2. <b>جرد المخزون:</b> إدخال الرصيد الفعلي مباشرة في المخزن المحدد.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Buttons -->
+            <div class="pt-6 border-t border-gray-100 flex flex-col-reverse md:flex-row items-center gap-3">
+                <a href="{% url 'product_list' %}" class="w-full md:w-auto px-8 py-3.5 border border-gray-300 text-gray-600 rounded-xl hover:bg-gray-50 font-bold transition-colors text-center">
+                    إلغاء
+                </a>
+                <button type="submit" class="w-full md:w-auto flex-1 bg-teal-600 hover:bg-teal-700 text-white px-8 py-3.5 rounded-xl font-bold shadow-lg shadow-teal-200 transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check-circle"></i>
+                    حفظ المنتج
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function generateAutoSKU() {
+        const nextSku = "{{ next_sku }}";
+        const input = document.getElementById('id_sku') || document.querySelector('input[name="sku"]');
+        
+        if (!input) {
+            console.error("Error: SKU input field not found.");
+            return;
+        }
+
+        if(input.value && input.value !== nextSku) {
+            if(!confirm('يوجد كود مكتوب بالفعل. هل تريد استبداله بالكود التلقائي؟')) return;
+        }
+        
+        input.value = nextSku;
+        
+        // Visual feedback
+        input.classList.add('bg-yellow-50', 'text-yellow-700');
+        setTimeout(() => {
+            input.classList.remove('bg-yellow-50', 'text-yellow-700');
+        }, 800);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const skuInput = document.getElementById('id_sku') || document.querySelector('input[name="sku"]');
+        const form = document.querySelector('form');
+        const nextSku = "{{ next_sku }}";
+
+        // 1. إزالة خاصية Required للسماح بترك الحقل فارغاً
+        if (skuInput) {
+            skuInput.removeAttribute('required');
+        }
+
+        // 2. التركيز على حقل الاسم عند التحميل
+        const nameField = document.getElementById('id_name') || document.querySelector('input[name="name"]');
+        if (nameField) {
+            nameField.focus();
+        }
+
+        // 3. عند الحفظ: إذا كان الباركود فارغاً، املأه بالقيمة التلقائية
+        if (form && skuInput) {
+            form.addEventListener('submit', (e) => {
+                if (!skuInput.value.trim()) {
+                    skuInput.value = nextSku;
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

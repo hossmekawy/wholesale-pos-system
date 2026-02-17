@@ -1,0 +1,21 @@
+# Environments
+venv/
+env/
+.env
+**/venv/
+**/env/
+
+# Python
+*.pyc
+*__pycache__/
+
+# Databases
+db.sqlite3
+
+# Static/Media
+static/
+media/
+
+# OS files
+.vscode/
+.idea/

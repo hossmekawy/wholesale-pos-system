@@ -1,0 +1,1023 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-col h-[calc(100vh-120px)] overflow-hidden">
+    
+    <!-- Top Bar: Shift Info & Warehouse Selection -->
+    <div class="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mb-3 flex flex-col md:flex-row justify-between items-center gap-4">
+        
+        <!-- Info Widget Group (Shift + Warehouse) -->
+        <div class="flex items-center gap-3 w-full md:w-auto overflow-x-auto no-scrollbar">
+            
+            <!-- Shift Info Widget -->
+            <div class="flex items-center gap-3 bg-gray-50 px-3 py-2 rounded-lg border border-gray-100 shadow-sm shrink-0">
+                {% if current_shift %}
+                    <div class="flex items-center gap-2 border-l border-gray-200 pl-3 ml-3">
+                        <span class="relative flex h-3 w-3">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                        </span>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-bold text-gray-500 uppercase">شيفت نشط</span>
+                            <span class="text-xs font-bold text-gray-800" id="shiftTimer">00:00:00</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col">
+                        <span class="text-[10px] font-bold text-gray-500 uppercase">فواتير</span>
+                        <span class="text-xs font-bold text-teal-600">{{ shift_invoices_count }} فاتورة</span>
+                    </div>
+                    <!-- Hidden inputs for timer logic -->
+                    <input type="hidden" id="shiftStartTime" value="{{ shift_start_time }}">
+                {% else %}
+                    <div class="flex items-center gap-2">
+                        <span class="relative flex h-3 w-3">
+                          <span class="relative inline-flex rounded-full h-3 w-3 bg-gray-400"></span>
+                        </span>
+                        <span class="text-xs font-bold text-gray-500">لا يوجد شيفت مفتوح</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Warehouse Selection Widget -->
+            <div class="flex items-center gap-2 bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 shadow-sm whitespace-nowrap shrink-0 transition hover:shadow-md">
+                <i class="fa-solid fa-warehouse text-blue-500"></i>
+                <div class="flex flex-col relative min-w-[120px]">
+                    <span class="text-[10px] font-bold text-gray-500 uppercase">مخزن الصرف (تحديد)</span>
+                    <select id="warehouseSelect" onchange="changeWarehouse(this.value)" class="appearance-none bg-transparent border-none p-0 pr-0 text-xs font-bold text-blue-700 focus:ring-0 cursor-pointer w-full">
+                        {% for w in warehouses %}
+                        <option value="{{ w.id }}" {% if active_warehouse.id == w.id %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <!-- Custom Arrow -->
+                    <div class="pointer-events-none absolute bottom-0 left-0 flex items-center text-blue-400">
+                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Customer Search Section -->
+        <div class="flex items-center w-full md:w-1/2 gap-3">
+            <div class="w-full relative" id="customerSearchContainer">
+                <label class="block text-[10px] font-bold text-gray-500 mb-1 flex justify-between">
+                    <span>العميل الحالي (F4)</span>
+                </label>
+                <div class="relative">
+                    <input type="text" id="customerSearchInput" 
+                           class="w-full p-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 bg-gray-50 text-gray-800 placeholder-gray-400 text-sm"
+                           placeholder="بحث باسم العميل أو رقم الهاتف..."
+                           autocomplete="off">
+                    <div class="absolute left-3 top-2.5 text-gray-400 pointer-events-none">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                    <input type="hidden" id="customerSelect" value="">
+                    
+                    <!-- Dropdown Results -->
+                    <div id="customerDropdownList" class="hidden absolute top-full right-0 w-full bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto z-50 mt-1">
+                        <div class="p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors" onclick="selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '')">
+                            <div class="font-bold text-gray-800 text-sm">عميل نقدي (قطاعي)</div>
+                            <div class="text-[10px] text-gray-500">الافتراضي</div>
+                        </div>
+                        {% for customer in customers %}
+                        <div class="customer-option p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors" 
+                             onclick="selectCustomer('{{ customer.id }}', '{{ customer.customer_type }}', '{{ customer.first_name }} {{ customer.last_name }}', '{{ customer.address|default:""|escapejs }}')"
+                             data-search="{{ customer.first_name }} {{ customer.last_name }} {{ customer.phone }}">
+                            <div class="font-bold text-gray-800 text-sm">{{ customer.first_name }} {{ customer.last_name }}</div>
+                            <div class="flex justify-between mt-1">
+                                <span class="text-teal-600 font-mono text-xs">{{ customer.phone }}</span>
+                                <span class="text-[10px] bg-gray-100 px-2 rounded text-gray-600">{{ customer.get_customer_type_display }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        <div id="noResultsMsg" class="hidden p-3 text-center border-t border-gray-100 bg-gray-50">
+                            <p class="text-xs text-gray-500 mb-2">لا يوجد عميل بهذا الاسم</p>
+                            <button onclick="openModal()" class="w-full py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 text-xs flex justify-center items-center gap-1 transition shadow-sm">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                                إضافة عميل جديد
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Quick Add Customer Button -->
+            <div class="mt-5 flex gap-2">
+                <button onclick="openModal()" class="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span class="hidden sm:inline">عميل جديد</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Online Toggle & Price Info -->
+        <div class="flex items-center gap-6 w-full md:w-auto justify-end">
+            <!-- Online Toggle -->
+            <div class="flex items-center gap-3 bg-gray-50 px-3 py-2 rounded-lg border border-gray-200">
+                <span class="text-xs font-bold text-gray-600 flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    أونلاين / شحن
+                </span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="isOnlineOrder" class="sr-only peer" onchange="toggleOnlineMode()">
+                    <div class="w-9 h-5 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                </label>
+            </div>
+
+            <!-- Price Type Display -->
+            <div class="text-left pl-2 min-w-[80px]">
+                <span class="text-[10px] text-gray-500 block">السعر المطبق</span>
+                <span id="currentPriceType" class="font-bold text-teal-600 text-sm">سعر قطاعي</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main POS Layout: Grid -->
+    <div class="flex flex-col md:flex-row gap-3 h-full overflow-hidden">
+        
+        <!-- Right Side: Products Grid -->
+        <div class="w-full md:w-2/3 flex flex-col gap-3 h-full overflow-hidden order-2 md:order-1">
+            <!-- Filters -->
+            <div class="bg-white p-2 rounded-lg shadow-sm border border-gray-200 flex gap-2 shrink-0">
+                <div class="w-1/3 relative">
+                    <input type="text" id="productSearch" placeholder="بحث منتج (F2)..." class="w-full p-2 pl-8 border border-gray-300 rounded-lg text-sm">
+                    <svg class="w-4 h-4 absolute left-2.5 top-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <div class="w-2/3 flex gap-2 overflow-x-auto pb-1 no-scrollbar" id="categoryFilters">
+                    <button onclick="filterCategory('all')" class="px-3 py-1 bg-gray-800 text-white rounded-lg text-xs whitespace-nowrap active-cat">الكل</button>
+                    {% for category in categories %}
+                    <button onclick="filterCategory('{{ category.id }}')" class="px-3 py-1 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-xs whitespace-nowrap">{{ category.name }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Products Grid -->
+            <div class="flex-1 overflow-y-auto bg-gray-50 p-2 rounded-lg border border-gray-200 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 content-start" id="productsGrid">
+                {% for product in products %}
+                <div class="product-card bg-white p-2 rounded-lg shadow-sm border border-gray-200 cursor-pointer hover:shadow-md transition relative group h-48 flex flex-col justify-between"
+                     onclick="addToCart({{ product.id }})"
+                     data-cat="{{ product.category.id }}"
+                     data-name="{{ product.name }}"
+                     data-sku="{{ product.sku }}"
+                     data-price-retail="{{ product.price_retail }}"
+                     data-price-semi="{{ product.price_semi_wholesale }}"
+                     data-price-wholesale="{{ product.price_wholesale }}">
+                    
+                    <div class="absolute top-1 right-1 bg-gray-100 rounded px-1 text-[10px] text-gray-500 z-10">{{ product.sku }}</div>
+                    
+                    <!-- Logo / Image Area -->
+                    <div class="mt-2 flex-1 flex items-center justify-center overflow-hidden">
+                        {% if product.image %}
+                            <img src="{{ product.image.url }}" class="max-h-20 max-w-full object-contain" alt="{{ product.name }}">
+                        {% elif sys_settings.logo_base64 %}
+                            <img src="{{ sys_settings.logo_base64 }}" class="max-h-14 max-w-full object-contain opacity-80" alt="Logo">
+                        {% else %}
+                            <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="text-center mt-1">
+                        <h3 class="font-bold text-gray-800 text-sm line-clamp-2 leading-tight h-9 flex items-center justify-center">{{ product.name }}</h3>
+                        <div class="flex justify-between items-center mt-1 px-1">
+                            <span class="price-display font-bold text-teal-600 text-base">{{ product.price_retail }}</span>
+                            <span class="text-[10px] bg-gray-100 px-1 rounded text-gray-500">{{ product.stock_quantity|floatformat:0 }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Wholesale Buttons -->
+                    <div class="flex gap-1 mt-2 justify-center z-20 relative" onclick="event.stopPropagation()">
+                        <button onclick="addToCart({{ product.id }}, 6)" class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-2 py-1 rounded border border-blue-200 transition">
+                            6
+                        </button>
+                        <button onclick="addToCart({{ product.id }}, 12)" class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-2 py-1 rounded border border-blue-200 transition">
+                            12
+                        </button>
+                        <button onclick="addToCart({{ product.id }}, 48)" class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-2 py-1 rounded border border-blue-200 transition">
+                            48
+                        </button>
+                    </div>
+
+                    <div class="absolute inset-0 bg-teal-600 bg-opacity-5 rounded-lg opacity-0 group-hover:opacity-100 transition border border-teal-500 pointer-events-none"></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Left Side: Advanced Sidebar (Cart & Calculator) -->
+        <div class="w-full md:w-[380px] bg-white rounded-lg shadow-xl border border-gray-200 flex flex-col h-full overflow-hidden order-1 md:order-2 shrink-0">
+            <!-- Header -->
+            <div class="p-3 bg-gray-800 text-white flex justify-between items-center shadow-md shrink-0">
+                <h2 class="font-bold text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                    سلة المبيعات
+                </h2>
+                <span id="cartCount" class="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+            </div>
+            
+            <!-- Cart Items (Scrollable) -->
+            <div class="flex-1 overflow-y-auto p-2 space-y-1 bg-gray-50 min-h-0" id="cartItems">
+                <div class="text-center text-gray-400 py-10 text-sm">أضف منتجات للسلة</div>
+            </div>
+
+            <!-- Financial Calculator Section -->
+            <div class="bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-10 text-sm shrink-0">
+                
+                <!-- Main Calculations -->
+                <div class="p-3 space-y-2 bg-gray-50">
+                    <!-- Subtotal -->
+                    <div class="flex justify-between items-center text-gray-600">
+                        <span>المجموع الفرعي:</span>
+                        <span id="subtotalDisplay" class="font-bold text-gray-800">0.00</span>
+                    </div>
+
+                    <!-- Discount & Delivery Row -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="relative">
+                            <label class="absolute -top-1.5 right-2 bg-gray-50 px-1 text-[10px] text-gray-500">خصم</label>
+                            <input type="number" id="discountInput" value="0" min="0" oninput="calculateTotals()" 
+                                   class="w-full p-1.5 border border-gray-300 rounded text-center focus:border-teal-500 text-red-600 font-bold outline-none">
+                        </div>
+                        <div class="relative">
+                            <label class="absolute -top-1.5 right-2 bg-gray-50 px-1 text-[10px] text-gray-500">توصيل</label>
+                            <input type="number" id="deliveryInput" value="0" min="0" oninput="calculateTotals()" 
+                                   class="w-full p-1.5 border border-gray-300 rounded text-center focus:border-teal-500 text-blue-600 font-bold outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grand Total -->
+                <div class="bg-gray-800 text-white p-2 flex justify-between items-center px-4">
+                    <span class="font-bold text-sm">الإجمالي النهائي:</span>
+                    <span id="grandTotalDisplay" class="text-2xl font-mono font-bold text-teal-400">0.00</span>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="p-3 bg-white">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="clearCart()" class="py-3 bg-red-100 text-red-600 rounded font-bold text-sm hover:bg-red-200 shadow flex justify-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            إلغاء
+                        </button>
+                        <button onclick="openPaymentModal()" class="py-3 bg-teal-600 text-white rounded font-bold text-sm hover:bg-teal-700 shadow flex justify-center gap-1" title="اختصار F9">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z"></path></svg>
+                            دفع (F9)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Customer Modal -->
+<div id="addCustomerModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-sm overflow-hidden">
+        <div class="p-3 bg-blue-600 text-white flex justify-between items-center">
+            <h3 class="font-bold">عميل جديد</h3>
+            <button onclick="closeModal()" class="hover:text-gray-200">✕</button>
+        </div>
+        <div class="p-4 space-y-3">
+            <div id="modalError" class="hidden text-red-600 text-xs text-center font-bold"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="newFirstName" placeholder="الاسم الأول" class="w-full p-2 border rounded text-sm">
+                <input type="text" id="newLastName" placeholder="اسم العائلة" class="w-full p-2 border rounded text-sm">
+            </div>
+            <input type="text" id="newPhone" placeholder="رقم الهاتف" class="w-full p-2 border rounded text-sm">
+            
+            <!-- Address Field -->
+            <input type="text" id="newAddress" placeholder="العنوان (مطلوب للأونلاين)" class="w-full p-2 border rounded text-sm">
+            
+            <select id="newCustomerType" class="w-full p-2 border rounded text-sm bg-white">
+                <option value="retail">قطاعي</option>
+                <option value="semi_wholesale">نص جملة</option>
+                <option value="wholesale">جملة</option>
+            </select>
+
+            <button onclick="saveCustomer()" class="w-full py-2 bg-blue-600 text-white rounded font-bold hover:bg-blue-700 text-sm">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Modal (Updated for Split Payments & Print Selection) -->
+<div id="paymentModal" class="fixed inset-0 z-50 hidden bg-black bg-opacity-50 flex items-center justify-center backdrop-blur-sm">
+    <div class="bg-white rounded-xl w-full max-w-md overflow-hidden shadow-2xl transform transition-all scale-100">
+        <!-- Header -->
+        <div class="bg-gray-900 text-white p-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z"></path></svg>
+                <h3 class="font-bold text-lg">إتمام الدفع</h3>
+            </div>
+            <button onclick="closePaymentModal()" class="text-gray-400 hover:text-white transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        
+        <div class="p-6 space-y-5">
+            <!-- Total Display -->
+            <div class="text-center bg-gray-50 rounded-lg p-3 border border-gray-200">
+                <div class="text-gray-500 text-xs uppercase tracking-wider mb-1">المبلغ الإجمالي المطلوب</div>
+                <div class="text-3xl font-bold text-gray-800 font-mono" id="modalTotalAmount">0.00</div>
+            </div>
+
+            <!-- Split Payment Inputs -->
+            <div class="space-y-3">
+                <div class="text-xs font-bold text-gray-500 mb-2 border-b pb-1">توزيع المبلغ (يمكن استخدام أكثر من طريقة)</div>
+                
+                <!-- Cash -->
+                <div class="flex items-center gap-3">
+                    <div class="w-8 flex justify-center text-xl">💵</div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-gray-600 mb-0.5">نقدي (Cash)</label>
+                        <input type="number" id="payCash" class="w-full p-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none transition" placeholder="0.00" onkeyup="calculateRemaining()">
+                    </div>
+                </div>
+
+                <!-- Wallet -->
+                <div class="flex items-center gap-3">
+                    <div class="w-8 flex justify-center text-xl">📱</div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-gray-600 mb-0.5">محفظة (Wallet)</label>
+                        <input type="number" id="payWallet" class="w-full p-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="0.00" onkeyup="calculateRemaining()">
+                    </div>
+                </div>
+
+                <!-- InstaPay -->
+                <div class="flex items-center gap-3">
+                    <div class="w-8 flex justify-center text-xl">🏦</div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-gray-600 mb-0.5">InstaPay</label>
+                        <input type="number" id="payInsta" class="w-full p-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition" placeholder="0.00" onkeyup="calculateRemaining()">
+                    </div>
+                </div>
+
+                <!-- Remaining / COD Status -->
+                <div class="mt-4 p-3 bg-red-50 border border-red-100 rounded-lg flex justify-between items-center transition-colors" id="remainingBox">
+                    <span class="font-bold text-sm text-red-700" id="remainingLabel">المتبقي (آجل / عند الاستلام):</span>
+                    <span id="payRemaining" class="font-bold text-xl text-red-700 font-mono">0.00</span>
+                </div>
+            </div>
+
+            <!-- Print Selection & Actions -->
+            <div class="pt-4 border-t border-gray-100">
+                <!-- Print Style Selector -->
+                <div class="flex items-center justify-between bg-gray-50 p-2 rounded mb-3 border border-gray-200">
+                    <span class="text-xs font-bold text-gray-600">نوع الطباعة:</span>
+                    <div class="flex gap-4">
+                        <label class="flex items-center gap-1 cursor-pointer">
+                            <input type="radio" name="printStyle" value="thermal" checked class="text-teal-600 focus:ring-teal-500 h-4 w-4">
+                            <span class="text-xs font-bold">Thermal</span>
+                        </label>
+                        <label class="flex items-center gap-1 cursor-pointer">
+                            <input type="radio" name="printStyle" value="a4" class="text-blue-600 focus:ring-blue-500 h-4 w-4">
+                            <span class="text-xs font-bold">A4</span>
+                        </label>
+                        <label class="flex items-center gap-1 cursor-pointer">
+                            <input type="radio" name="printStyle" value="a5" class="text-purple-600 focus:ring-purple-500 h-4 w-4">
+                            <span class="text-xs font-bold">A5</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="submitOrder(false)" class="py-3 bg-gray-700 text-white rounded-lg font-bold hover:bg-gray-800 transition shadow flex justify-center items-center gap-2 text-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                        حفظ فقط (Ctrl+Enter)
+                    </button>
+                    <button onclick="submitOrderFromModal()" class="py-3 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700 transition shadow flex justify-center items-center gap-2 text-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z"></path></svg>
+                        حفظ وطباعة (Enter)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-5 left-5 bg-gray-800 text-white px-4 py-2 rounded shadow-lg transform translate-y-20 opacity-0 transition-all z-50 text-sm font-bold"></div>
+
+<script>
+    let cart = [];
+    let currentPriceType = 'retail';
+    let receivedChanged = false;
+    let selectedCustomerAddress = ''; // Store address for validation
+    
+    // Store current warehouse name for cart display
+    const activeWarehouseName = "{{ active_warehouse.name|default:'غير محدد' }}";
+
+    // --- Shortcuts (NEW) ---
+    document.addEventListener('keydown', function(e) {
+        // F2: Focus Product Search
+        if (e.key === 'F2') {
+            e.preventDefault();
+            document.getElementById('productSearch').focus();
+        }
+        // F4: Focus Customer Search
+        if (e.key === 'F4') {
+            e.preventDefault();
+            document.getElementById('customerSearchInput').focus();
+        }
+        // F9: Open Payment Modal
+        if (e.key === 'F9') {
+            e.preventDefault();
+            if(document.getElementById('paymentModal').classList.contains('hidden')) {
+                openPaymentModal();
+            }
+        }
+        // Escape: Close Modal
+        if (e.key === 'Escape') {
+            if (!document.getElementById('paymentModal').classList.contains('hidden')) {
+                closePaymentModal();
+            } else if (!document.getElementById('addCustomerModal').classList.contains('hidden')) {
+                closeModal();
+            }
+        }
+        
+        // Modal Specific Shortcuts
+        const modal = document.getElementById('paymentModal');
+        if (!modal.classList.contains('hidden')) {
+            // Enter: Pay & Print
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitOrderFromModal();
+            }
+            // Ctrl+Enter: Save Only
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                submitOrder(false);
+            }
+        }
+    });
+
+    // --- Warehouse Selection Logic ---
+    function changeWarehouse(id) {
+        if(cart.length > 0) {
+            if(!confirm('تغيير المخزن سيقوم بإفراغ السلة الحالية. هل أنت متأكد؟')) {
+                // Revert selection if user cancels
+                document.getElementById('warehouseSelect').value = '{{ active_warehouse.id }}';
+                return;
+            }
+        }
+        // Reload page with new warehouse ID
+        const url = new URL(window.location.href);
+        url.searchParams.set('warehouse_id', id);
+        window.location.href = url.toString();
+    }
+
+    // --- Customer Selection Logic ---
+    const searchInput = document.getElementById('customerSearchInput');
+    const dropdownList = document.getElementById('customerDropdownList');
+    const hiddenInput = document.getElementById('customerSelect');
+
+    searchInput.addEventListener('focus', function() {
+        if (this.value.trim() === 'عميل نقدي (قطاعي)') {
+            this.value = '';
+        }
+        dropdownList.classList.remove('hidden');
+    });
+    
+    searchInput.addEventListener('input', function() {
+        const filter = this.value.toLowerCase();
+        let hasResults = false;
+        document.querySelectorAll('.customer-option').forEach(opt => {
+            const txt = opt.dataset.search.toLowerCase();
+            if(txt.includes(filter)) {
+                opt.style.display = 'block';
+                hasResults = true;
+            } else {
+                opt.style.display = 'none';
+            }
+        });
+        document.getElementById('noResultsMsg').style.display = hasResults ? 'none' : 'block';
+        dropdownList.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!document.getElementById('customerSearchContainer').contains(e.target)) {
+            dropdownList.classList.add('hidden');
+        }
+    });
+
+    function selectCustomer(id, type, name, address) {
+        hiddenInput.value = id;
+        searchInput.value = name;
+        selectedCustomerAddress = address || ''; // Store address
+        dropdownList.classList.add('hidden');
+        updatePriceType(type);
+    }
+
+    function updatePriceType(type) {
+        currentPriceType = type;
+        const labels = { 'retail': 'سعر قطاعي', 'semi_wholesale': 'سعر نص جملة', 'wholesale': 'سعر جملة' };
+        document.getElementById('currentPriceType').innerText = labels[type] || 'سعر قطاعي';
+        
+        // Update Grid Prices
+        document.querySelectorAll('.product-card').forEach(card => {
+            card.querySelector('.price-display').innerText = getPriceForProduct(card.dataset).toFixed(2);
+        });
+
+        // Update Cart Prices
+        cart.forEach(item => {
+            // FIX: Skip items that have a manually modified price
+            if (item.isManualPrice) return;
+
+            const card = document.querySelector(`.product-card[data-sku="${item.sku}"]`);
+            if(card) item.price = getPriceForProduct(card.dataset);
+            else if (item.originalPrices) {
+                if(currentPriceType === 'wholesale') item.price = item.originalPrices.wholesale;
+                else if(currentPriceType === 'semi_wholesale') item.price = item.originalPrices.semi;
+                else item.price = item.originalPrices.retail;
+            }
+        });
+        renderCart();
+    }
+
+    function getPriceForProduct(dataset) {
+        if(currentPriceType === 'wholesale') return parseFloat(dataset.priceWholesale);
+        if(currentPriceType === 'semi_wholesale') return parseFloat(dataset.priceSemi);
+        return parseFloat(dataset.priceRetail);
+    }
+
+    // --- Product Filter ---
+    document.getElementById('productSearch').addEventListener('input', (e) => {
+        const term = e.target.value.toLowerCase();
+        document.querySelectorAll('.product-card').forEach(c => {
+            c.style.display = (c.dataset.name.toLowerCase().includes(term) || c.dataset.sku.toLowerCase().includes(term)) ? 'flex' : 'none';
+        });
+    });
+
+    function filterCategory(catId) {
+        document.querySelectorAll('#categoryFilters button').forEach(b => {
+            b.classList.remove('bg-gray-800', 'text-white');
+            b.classList.add('bg-gray-100', 'text-gray-700');
+        });
+        event.target.classList.remove('bg-gray-100', 'text-gray-700');
+        event.target.classList.add('bg-gray-800', 'text-white');
+
+        document.querySelectorAll('.product-card').forEach(c => {
+            c.style.display = (catId === 'all' || c.dataset.cat === catId) ? 'flex' : 'none';
+        });
+    }
+
+    // --- Cart & Calculator Logic ---
+    function addToCart(id, qtyToAdd = 1) {
+        const card = document.querySelector(`.product-card[onclick="addToCart(${id})"]`);
+        const dataset = card.dataset;
+        const price = getPriceForProduct(dataset);
+        
+        const prices = {
+            retail: parseFloat(dataset.priceRetail),
+            semi: parseFloat(dataset.priceSemi),
+            wholesale: parseFloat(dataset.priceWholesale)
+        };
+
+        const existing = cart.find(i => i.id === id);
+        if(existing) {
+            existing.quantity += parseFloat(qtyToAdd);
+            // FIX: Only update price if it wasn't manually set
+            if (!existing.isManualPrice) {
+                existing.price = price;
+            }
+        } else {
+            // FIX: Add isManualPrice: false
+            cart.push({ id, name: dataset.name, sku: dataset.sku, price, quantity: parseFloat(qtyToAdd), originalPrices: prices, isManualPrice: false });
+        }
+        renderCart();
+    }
+
+    function renderCart() {
+        const container = document.getElementById('cartItems');
+        container.innerHTML = '';
+        let subtotal = 0;
+        let count = 0;
+
+        cart.forEach(item => {
+            subtotal += item.price * item.quantity;
+            count += item.quantity;
+            container.innerHTML += `
+                <div class="bg-white p-2 rounded border border-gray-100 flex justify-between items-center group">
+                    <div class="flex-1">
+                        <div class="font-bold text-gray-800 text-xs truncate w-24 mb-1">${item.name}</div>
+                        <!-- Warehouse Visual Indicator -->
+                        <div class="text-[9px] text-gray-400 mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-warehouse text-blue-400"></i> ${activeWarehouseName}
+                        </div>
+                        <!-- Price Input (Editable) -->
+                        <div class="flex items-center gap-1">
+                            <input type="number" step="0.5" value="${item.price}" 
+                                   onchange="updateItemPrice(${item.id}, this.value)"
+                                   class="w-16 py-0.5 px-1 text-[10px] border border-gray-300 rounded text-center focus:ring-1 focus:ring-teal-500 outline-none bg-gray-50 focus:bg-white transition-colors font-mono font-bold text-gray-700"
+                                   onclick="this.select()">
+                            <span class="text-[9px] text-gray-400">ج.م</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col items-end gap-1">
+                        <div class="font-bold text-teal-600 text-xs">${(item.price * item.quantity).toFixed(2)}</div>
+                        
+                        <div class="flex items-center gap-1 bg-gray-50 rounded p-0.5">
+                            <button onclick="updateQty(${item.id}, -1)" class="w-6 h-6 bg-white border border-gray-200 text-red-600 rounded hover:bg-red-50 flex items-center justify-center font-bold shadow-sm">-</button>
+                            
+                            <input type="number" step="1" min="1" value="${item.quantity}" 
+                                   onchange="updateItemQty(${item.id}, this.value)"
+                                   class="w-14 h-6 text-center text-xs border border-gray-200 rounded bg-white focus:ring-1 focus:ring-teal-500 outline-none font-bold text-gray-700"
+                                   onclick="this.select()">
+                                   
+                            <button onclick="updateQty(${item.id}, 1)" class="w-6 h-6 bg-white border border-gray-200 text-green-600 rounded hover:bg-green-50 flex items-center justify-center font-bold shadow-sm">+</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        document.getElementById('cartCount').innerText = count.toFixed(0);
+        document.getElementById('subtotalDisplay').innerText = subtotal.toFixed(2);
+        
+        if(cart.length === 0) container.innerHTML = '<div class="text-center text-gray-400 py-10 text-xs">السلة فارغة</div>';
+        
+        calculateTotals(subtotal);
+    }
+
+    function updateQty(id, change) {
+        const item = cart.find(i => i.id === id);
+        if(item) {
+            item.quantity += change;
+            if(item.quantity <= 0) cart = cart.filter(i => i.id !== id);
+            renderCart();
+        }
+    }
+
+    function updateItemQty(id, value) {
+        const item = cart.find(i => i.id === id);
+        if(item) {
+            let newQty = parseFloat(value);
+            if (isNaN(newQty) || newQty <= 0) {
+                newQty = 1;
+            }
+            item.quantity = newQty;
+            renderCart();
+        }
+    }
+
+    function updateItemPrice(id, value) {
+        const item = cart.find(i => i.id === id);
+        if(item) {
+            let newPrice = parseFloat(value);
+            if (!isNaN(newPrice) && newPrice >= 0) {
+                item.price = newPrice;
+                item.isManualPrice = true; // FIX: Flag as manual
+                renderCart();
+            }
+        }
+    }
+
+    // --- Online Toggle Logic ---
+    function toggleOnlineMode() {
+        const isOnline = document.getElementById('isOnlineOrder').checked;
+        const deliveryInput = document.getElementById('deliveryInput');
+        
+        if (isOnline) {
+            // Optional: highlight delivery field or set a default
+            deliveryInput.classList.add('ring-2', 'ring-blue-200');
+        } else {
+            deliveryInput.classList.remove('ring-2', 'ring-blue-200');
+            deliveryInput.value = 0;
+        }
+        calculateTotals();
+    }
+
+    // --- Financial Calculations ---
+    function calculateTotals(passedSubtotal = null) {
+        let subtotal = passedSubtotal;
+        if (subtotal === null) {
+            subtotal = parseFloat(document.getElementById('subtotalDisplay').innerText);
+        }
+
+        const discount = parseFloat(document.getElementById('discountInput').value) || 0;
+        const delivery = parseFloat(document.getElementById('deliveryInput').value) || 0;
+        
+        // Removed Tailoring Cost calculation
+
+        let total = subtotal - discount + delivery;
+        if(total < 0) total = 0;
+
+        document.getElementById('grandTotalDisplay').innerText = total.toFixed(2);
+    }
+
+    function clearCart() {
+        if(confirm('هل أنت متأكد من إفراغ السلة؟')) {
+            resetPos();
+        }
+    }
+
+    // --- Payment Logic (Modal) ---
+    function openPaymentModal() {
+        if(cart.length === 0) {
+            showToast('السلة فارغة!', true);
+            return;
+        }
+        
+        const total = document.getElementById('grandTotalDisplay').innerText;
+        document.getElementById('modalTotalAmount').innerText = total;
+        
+        // Reset modal fields
+        document.getElementById('payCash').value = '';
+        document.getElementById('payWallet').value = '';
+        document.getElementById('payInsta').value = '';
+        
+        // Pre-fill cash if not online (optional standard behavior)
+        const isOnline = document.getElementById('isOnlineOrder').checked;
+        if(!isOnline) {
+            document.getElementById('payCash').value = total;
+        }
+        
+        calculateRemaining();
+        document.getElementById('paymentModal').classList.remove('hidden');
+        document.getElementById('payCash').focus();
+    }
+
+    function closePaymentModal() {
+        document.getElementById('paymentModal').classList.add('hidden');
+    }
+
+    function calculateRemaining() {
+        const total = parseFloat(document.getElementById('modalTotalAmount').innerText) || 0;
+        const cash = parseFloat(document.getElementById('payCash').value) || 0;
+        const wallet = parseFloat(document.getElementById('payWallet').value) || 0;
+        const insta = parseFloat(document.getElementById('payInsta').value) || 0;
+        
+        const paid = cash + wallet + insta;
+        const remaining = total - paid;
+        
+        const el = document.getElementById('payRemaining');
+        const box = document.getElementById('remainingBox');
+        const label = document.getElementById('remainingLabel');
+        
+        el.innerText = remaining.toFixed(2);
+        
+        if (remaining > 0.01) {
+            // Debt / COD
+            el.className = "font-bold text-xl text-red-700 font-mono";
+            box.className = "mt-4 p-3 bg-red-50 border border-red-100 rounded-lg flex justify-between items-center";
+            label.className = "font-bold text-sm text-red-700";
+            label.innerText = "المتبقي (آجل / عند الاستلام):";
+        } else if (remaining < -0.01) {
+            // Change needed
+            el.innerText = Math.abs(remaining).toFixed(2);
+            el.className = "font-bold text-xl text-blue-700 font-mono";
+            box.className = "mt-4 p-3 bg-blue-50 border border-blue-100 rounded-lg flex justify-between items-center";
+            label.className = "font-bold text-sm text-blue-700";
+            label.innerText = "المبلغ الزائد (فكة للعميل):";
+        } else {
+            // Exact amount
+            el.className = "font-bold text-xl text-green-700 font-mono";
+            box.className = "mt-4 p-3 bg-green-50 border border-green-100 rounded-lg flex justify-between items-center";
+            label.className = "font-bold text-sm text-green-700";
+            label.innerText = "مدفوع بالكامل:";
+        }
+    }
+
+    // --- Submit Logic ---
+    
+    // New function to handle the print style radio selection from modal
+    function submitOrderFromModal() {
+        // Get checked radio value
+        const style = document.querySelector('input[name="printStyle"]:checked').value;
+        submitOrder(style);
+    }
+
+    function submitOrder(print) {
+        // Validation
+        const customerId = document.getElementById('customerSelect').value;
+        const isOnline = document.getElementById('isOnlineOrder').checked;
+        const warehouseId = document.getElementById('warehouseSelect').value; // Get Warehouse
+
+        if (!warehouseId) {
+             alert('خطأ: لم يتم تحديد مخزن الصرف.');
+             return;
+        }
+
+        // If Online is checked, Customer MUST have address (New Validation)
+        if (isOnline) {
+            if (!customerId) {
+                alert('يجب اختيار عميل للطلبات الأونلاين.');
+                return;
+            }
+            if (!selectedCustomerAddress || selectedCustomerAddress.trim() === '') {
+                alert('هذا الطلب أونلاين ولكن العميل المختار ليس لديه عنوان مسجل. يرجى تعديل بيانات العميل أو إضافة عنوان.');
+                return;
+            }
+        }
+        
+        // If Online or COD, ensure we have a customer
+        const total = parseFloat(document.getElementById('modalTotalAmount').innerText);
+        const cash = parseFloat(document.getElementById('payCash').value) || 0;
+        const wallet = parseFloat(document.getElementById('payWallet').value) || 0;
+        const insta = parseFloat(document.getElementById('payInsta').value) || 0;
+        const paid = cash + wallet + insta;
+        
+        if (paid < total && !customerId) {
+             alert('لا يمكن تسجيل مديونية أو دفع آجل لعميل نقدي (عام). يرجى اختيار عميل مسجل.');
+             return;
+        }
+
+        const data = {
+            warehouse_id: warehouseId, // Send Warehouse ID
+            customer_id: customerId,
+            items: cart.map(i => ({ id: i.id, quantity: i.quantity, price: i.price, name: i.name })),
+            discount: document.getElementById('discountInput').value || 0,
+            delivery_cost: document.getElementById('deliveryInput').value || 0,
+            
+            // Payment info from modal
+            cash_paid: cash,
+            wallet_paid: wallet,
+            instapay_paid: insta,
+            
+            // Flags
+            is_online: isOnline,
+        };
+
+        // Use 'submit_order_ajax' to match the URL pattern name in urls.py
+        fetch('{% url "submit_order_ajax" %}', { 
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(r => r.json())
+        .then(res => {
+            if(res.status === 'success') {
+                showToast('تم الحفظ بنجاح');
+                closePaymentModal();
+                
+                // If Online, ask to go to shipping dashboard
+                if (isOnline) {
+                    if(confirm('تم تسجيل طلب الأونلاين. الانتقال إلى لوحة الشحن؟')) {
+                        window.location.href = "{% url 'shipping_dashboard' %}";
+                        return;
+                    }
+                }
+                
+                if(print) {
+                    // Logic to handle print style. If boolean true passed, default to thermal
+                    let style = (print === true) ? 'thermal' : print;
+                    window.open(`/sales/invoice/${res.order_id}/?style=${style}`, '_blank');
+                }
+                
+                resetPos();
+            } else {
+                alert('خطأ: ' + res.message);
+            }
+        });
+    }
+
+    // --- Reset Function ---
+    function resetPos() {
+        cart = [];
+        renderCart();
+        
+        // Reset Inputs
+        document.getElementById('discountInput').value = 0;
+        document.getElementById('deliveryInput').value = 0;
+        document.getElementById('grandTotalDisplay').innerText = '0.00';
+        document.getElementById('isOnlineOrder').checked = false;
+        toggleOnlineMode();
+        
+        // Reset Customer
+        selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+    }
+
+    // --- Helpers ---
+    function showToast(msg, isError = false) {
+        const t = document.getElementById('toast');
+        t.innerText = msg;
+        t.className = `fixed bottom-5 left-5 px-4 py-2 rounded shadow-lg transform transition-all z-50 text-sm font-bold ${isError ? 'bg-red-600 text-white' : 'bg-gray-800 text-white'}`;
+        t.classList.remove('translate-y-20', 'opacity-0');
+        setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 3000);
+    }
+    
+    function openModal() { document.getElementById('addCustomerModal').classList.remove('hidden'); document.getElementById('addCustomerModal').classList.add('flex'); }
+    function closeModal() { document.getElementById('addCustomerModal').classList.add('hidden'); document.getElementById('addCustomerModal').classList.remove('flex'); }
+    
+    function saveCustomer() {
+        const firstName = document.getElementById('newFirstName').value;
+        const lastName = document.getElementById('newLastName').value;
+        const phone = document.getElementById('newPhone').value;
+        const type = document.getElementById('newCustomerType').value;
+        const address = document.getElementById('newAddress').value; // New Address Field
+        
+        // Validation for Online Orders logic in Modal
+        const isOnline = document.getElementById('isOnlineOrder').checked;
+        if (isOnline && !address) {
+             document.getElementById('modalError').innerText = 'العنوان مطلوب لأن نوع الطلب "أونلاين"';
+             document.getElementById('modalError').classList.remove('hidden');
+             return;
+        }
+
+        if(!firstName || !phone) {
+            document.getElementById('modalError').innerText = 'الاسم ورقم الهاتف مطلوبان';
+            document.getElementById('modalError').classList.remove('hidden');
+            return;
+        }
+
+        // Updated to use the correct URL name: create_customer_ajax
+        fetch('{% url "create_customer_ajax" %}', {
+            method: 'POST',
+            body: JSON.stringify({ 
+                first_name: firstName, 
+                last_name: lastName, 
+                phone: phone, 
+                customer_type: type,
+                // Note: If backend doesn't handle address, it won't save, but we send it.
+                address: address 
+            }),
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                const fullName = data.customer.name;
+                const displayType = data.customer.display_type;
+                const id = data.customer.id;
+                const customerType = data.customer.type;
+                const searchString = `${fullName} ${phone}`;
+                
+                // Add to list
+                const newOption = document.createElement('div');
+                newOption.className = "customer-option p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors";
+                newOption.setAttribute('data-search', searchString);
+                // Pass address to selectCustomer locally so validation passes immediately
+                newOption.onclick = function() { selectCustomer(id, customerType, fullName, address); };
+                newOption.innerHTML = `
+                    <div class="font-bold text-gray-800">${fullName}</div>
+                    <div class="flex justify-between mt-1">
+                        <span class="text-xs text-teal-600 font-mono">${phone}</span>
+                        <span class="text-xs bg-gray-100 px-2 rounded text-gray-600">${displayType}</span>
+                    </div>
+                `;
+                
+                const list = document.getElementById('customerDropdownList');
+                list.insertBefore(newOption, list.children[1]); // Insert after default option
+
+                // Auto Select with address
+                selectCustomer(id, customerType, fullName, address);
+                
+                // Clear Fields
+                document.getElementById('newFirstName').value = '';
+                document.getElementById('newLastName').value = '';
+                document.getElementById('newPhone').value = '';
+                document.getElementById('newAddress').value = '';
+                document.getElementById('modalError').classList.add('hidden');
+
+                closeModal();
+                showToast('تم إضافة العميل بنجاح');
+            } else {
+                document.getElementById('modalError').innerText = data.message;
+                document.getElementById('modalError').classList.remove('hidden');
+            }
+        });
+    }
+
+    // Init
+    selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+    
+    // --- Shift Timer Logic ---
+    function updateShiftTimer() {
+        const startTimeInput = document.getElementById('shiftStartTime');
+        if (!startTimeInput || !startTimeInput.value) return;
+
+        const start = new Date(startTimeInput.value);
+        const now = new Date();
+        const diff = now - start;
+
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((diff / 1000 / 60) % 60);
+        // const seconds = Math.floor((diff / 1000) % 60); // Optional seconds
+
+        let timeString = "";
+        if (days > 0) timeString += days + " يوم ";
+        timeString += hours.toString().padStart(2, '0') + ":";
+        timeString += minutes.toString().padStart(2, '0') + " دقيقة"; // Added " دقيقة"
+
+        const timerElement = document.getElementById('shiftTimer');
+        if(timerElement) timerElement.textContent = timeString;
+    }
+
+    // Update timer every minute
+    setInterval(updateShiftTimer, 60000);
+    // Initial call
+    updateShiftTimer();
+</script>
+{% endblock %}

@@ -1,0 +1,186 @@
+{% load humanize %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>تقرير عميل - {{ customer.first_name }}</title>
+    <style>
+        body {
+            font-family: 'Tahoma', 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background: #fff;
+            color: #000;
+        }
+        
+        /* Shared Styles */
+        .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 10px; }
+        .shop-name { font-size: 1.5em; font-weight: bold; margin: 0; }
+        .report-title { font-size: 1.2em; margin: 5px 0; border: 1px solid #000; padding: 5px; display: inline-block; border-radius: 5px; }
+        
+        .section-title {
+            font-weight: bold;
+            border-bottom: 1px solid #ccc;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            font-size: 1.1em;
+        }
+
+        .info-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+        .info-item { flex: 1; min-width: 45%; }
+        .label { font-weight: bold; color: #555; }
+        .value { font-weight: bold; }
+
+        .tier-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 4px; color: #fff; font-size: 0.8em;
+            background: #777;
+        }
+        .tier-gold { background: #d4af37; }
+        .tier-silver { background: #a8a9ad; }
+        .tier-bronze { background: #cd7f32; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 0.9em; }
+        th, td { border: 1px solid #ccc; padding: 4px; text-align: center; }
+        th { background: #eee; }
+
+        .suggestion-box {
+            border: 1px dashed #555; padding: 5px; margin-top: 5px; background: #f9f9f9; font-size: 0.9em;
+        }
+        .suggestion-item { margin-bottom: 4px; display: flex; gap: 5px; align-items: center; }
+
+        /* --- Thermal Specific --- */
+        {% if report_type == 'thermal' %}
+        body { width: 78mm; padding: 0; font-size: 12px; margin: auto; }
+        .header { border-bottom: 1px dashed #000; }
+        .shop-name { font-size: 1.2em; }
+        .info-item { min-width: 100%; } /* Stack items vertically */
+        table { font-size: 10px; }
+        .hide-on-thermal { display: none; }
+        {% else %}
+        /* --- A4/A5 Specific --- */
+        body { max-width: 210mm; margin: auto; padding: 20px; }
+        .info-grid { gap: 20px; }
+        .suggestion-box { padding: 15px; background: #f0f8ff; border: 1px solid #b6d4fe; }
+        .suggestion-item { font-size: 1.1em; padding: 5px 0; border-bottom: 1px solid #e0e0e0; }
+        {% endif %}
+
+        @media print {
+            .no-print { display: none; }
+            body { background: none; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+
+    <div class="no-print" style="margin-bottom: 20px; text-align: center;">
+        <button onclick="window.print()" style="padding: 10px 20px; font-size: 1.2em; cursor: pointer;">🖨️ طباعة</button>
+        <button onclick="window.close()" style="padding: 10px 20px; font-size: 1.2em; cursor: pointer;">إغلاق</button>
+    </div>
+
+    <div class="header">
+        <div class="shop-name">{{ sys_settings.shop_name }}</div>
+        <div class="report-title">تقرير بروفايل عميل</div>
+        <div style="font-size: 0.8em; margin-top: 5px;">تاريخ التقرير: {% now "Y-m-d H:i A" %}</div>
+    </div>
+
+    <!-- Customer Basic Info -->
+    <div class="section-title">👤 بيانات العميل</div>
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="label">الاسم:</span> <span class="value">{{ customer.first_name }} {{ customer.last_name }}</span>
+        </div>
+        <div class="info-item">
+            <span class="label">الهاتف:</span> <span class="value">{{ customer.phone }}</span>
+        </div>
+        <div class="info-item">
+            <span class="label">الشريحة:</span> 
+            <span class="tier-badge tier-{{ customer.tier }}">{{ customer.get_tier_display }}</span>
+        </div>
+        {% if customer.address %}
+        <div class="info-item">
+            <span class="label">العنوان:</span> <span class="value">{{ customer.address }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Financial Summary -->
+    <div class="section-title">💰 الملخص المالي</div>
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="label">إجمالي المشتريات:</span> <span class="value">{{ total_spent|floatformat:0 }}</span>
+        </div>
+        <div class="info-item">
+            <span class="label">الرصيد الحالي:</span> 
+            <span class="value" style="color: {% if balance > 0 %}red{% elif balance < 0 %}green{% else %}black{% endif %};">
+                {{ balance|floatformat:2 }} 
+                {% if balance > 0 %}(عليه){% elif balance < 0 %}(له){% else %}(خالص){% endif %}
+            </span>
+        </div>
+    </div>
+
+    <!-- Behavior Stats -->
+    <div class="section-title">📊 سلوك الشراء</div>
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="label">أخر زيارة:</span> 
+            <span class="value">{% if last_visit %}{{ last_visit|date:"Y-m-d" }} (منذ {{ last_visit|timesince }}){% else %}-{% endif %}</span>
+        </div>
+        <div class="info-item">
+            <span class="label">معدل التردد:</span> 
+            <span class="value">{% if avg_days %}{% if avg_days == 0 %}يومي / نفس اليوم{% else %}كل {{ avg_days }} يوم{% endif %}{% else %}-{% endif %}</span>
+        </div>
+        <div class="info-item">
+            <span class="label">المنتج المفضل:</span> <span class="value">{{ most_purchased }}</span>
+        </div>
+    </div>
+
+    <!-- Smart Suggestions -->
+    {% if suggestions %}
+    <div class="section-title">💡 مقترحات وتوصيات</div>
+    <div class="suggestion-box">
+        {% for type, title, msg in suggestions %}
+        <div class="suggestion-item">
+            {% if type == 'warning' %}⚠️{% elif type == 'success' %}✅{% elif type == 'danger' %}🚨{% elif type == 'star' %}🌟{% else %}ℹ️{% endif %}
+            <strong>{{ title }}:</strong> {{ msg }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Recent History -->
+    <div class="section-title">📝 سجل آخر العمليات</div>
+    <table>
+        <thead>
+            <tr>
+                <th>التاريخ</th>
+                <th>النوع</th>
+                <th>المبلغ</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in orders %}
+            <tr>
+                <td>{{ order.created_at|date:"y-m-d" }}</td>
+                <td>
+                    {% if order.total_amount == 0 %}سداد{% else %}شراء{% endif %}
+                </td>
+                <td>
+                    {% if order.total_amount > 0 %}
+                        {{ order.total_amount }}
+                    {% else %}
+                        {{ order.received_amount }}
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3">لا يوجد عمليات</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <div style="text-align: center; margin-top: 15px; font-size: 0.8em; color: #777;">
+        --- نهاية التقرير ---
+    </div>
+
+</body>
+</html>
