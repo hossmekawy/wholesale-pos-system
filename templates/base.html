@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}نظام الأقمشة{% endblock %}</title>
+    
+    <!-- Google Fonts: Cairo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@200;300;400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons (تمت الإضافة) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js (اختياري للرسوم البيانية مستقبلاً) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+        }
+        /* تحسين مظهر شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased selection:bg-teal-500 selection:text-white">
+
+    <div class="flex h-screen overflow-hidden">
+        
+        <!-- Mobile Sidebar Overlay -->
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 z-40 hidden bg-gray-900/50 backdrop-blur-sm lg:hidden transition-opacity"></div>
+
+        <!-- Sidebar -->
+        {% include 'includes/sidebar.html' %}
+
+        <!-- Content Area -->
+        <div class="relative flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
+            
+            <!-- Header -->
+            {% include 'includes/header.html' %}
+
+            <!-- Main Content -->
+            <main class="w-full grow p-6">
+                {% if messages %}
+                    <div class="mb-6 space-y-2">
+                        {% for message in messages %}
+                            <div class="p-4 rounded-xl border flex items-center gap-3 shadow-sm
+                                {% if message.tags == 'success' %} bg-green-50 border-green-200 text-green-700
+                                {% elif message.tags == 'error' %} bg-red-50 border-red-200 text-red-700
+                                {% elif message.tags == 'warning' %} bg-orange-50 border-orange-200 text-orange-700
+                                {% else %} bg-blue-50 border-blue-200 text-blue-700 {% endif %}">
+                                
+                                {% if message.tags == 'success' %} <i class="fas fa-check-circle text-lg"></i>
+                                {% elif message.tags == 'error' %} <i class="fas fa-times-circle text-lg"></i>
+                                {% elif message.tags == 'warning' %} <i class="fas fa-exclamation-triangle text-lg"></i>
+                                {% else %} <i class="fas fa-info-circle text-lg"></i> {% endif %}
+                                
+                                <span class="font-medium">{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% block content %}
+                {% endblock %}
+            </main>
+            
+        </div>
+    </div>
+
+    <!-- Mobile Menu Script -->
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            
+            sidebar.classList.toggle('translate-x-full');
+            sidebar.classList.toggle('shadow-xl');
+            
+            if (overlay.classList.contains('hidden')) {
+                overlay.classList.remove('hidden');
+                setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+            } else {
+                overlay.classList.add('opacity-0');
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+            }
+        }
+    </script>
+    
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

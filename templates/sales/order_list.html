@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <!-- 1. Stats Bar (Reflects Current Filter) -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <!-- Sales Value -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-500 font-medium">إجمالي المبيعات</p>
+                <p class="text-2xl font-bold text-gray-800 mt-1">{{ orders_total|floatformat:2 }}</p>
+            </div>
+            <div class="p-3 bg-gray-100 rounded-full text-gray-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+            </div>
+        </div>
+
+        <!-- Collection (Cash Received) -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between border-b-4 border-b-green-500">
+            <div>
+                <p class="text-sm text-gray-500 font-medium">إجمالي التحصيل (كاش)</p>
+                <p class="text-2xl font-bold text-green-600 mt-1">{{ orders_collected|floatformat:2 }} <span class="text-xs text-gray-400">ج.م</span></p>
+            </div>
+            <div class="p-3 bg-green-50 rounded-full text-green-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            </div>
+        </div>
+
+        <!-- Count -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+            <div>
+                <p class="text-sm text-gray-500 font-medium">عدد العمليات</p>
+                <p class="text-2xl font-bold text-blue-600 mt-1">{{ orders_count }}</p>
+            </div>
+            <div class="p-3 bg-blue-50 rounded-full text-blue-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <a href="{% url 'pos_view' %}" class="bg-gray-800 hover:bg-gray-900 text-white p-4 rounded-xl shadow-sm border border-gray-700 flex items-center justify-center gap-3 transition group">
+            <div class="p-2 bg-gray-700 rounded-full group-hover:bg-gray-600 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            </div>
+            <span class="text-lg font-bold">نقطة بيع جديدة</span>
+        </a>
+    </div>
+
+    <!-- 2. Advanced Search & Filter Form -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+        <form method="get" class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3 items-end">
+            <!-- Date From -->
+            <div class="col-span-1">
+                <label class="block text-xs font-bold text-gray-500 mb-1">من تاريخ</label>
+                <input type="date" name="date_from" value="{{ request.GET.date_from }}" class="w-full p-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-teal-500">
+            </div>
+            
+            <!-- Date To -->
+            <div class="col-span-1">
+                <label class="block text-xs font-bold text-gray-500 mb-1">إلى تاريخ</label>
+                <input type="date" name="date_to" value="{{ request.GET.date_to }}" class="w-full p-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-teal-500">
+            </div>
+
+            <!-- User Filter -->
+            <div class="col-span-1">
+                <label class="block text-xs font-bold text-gray-500 mb-1">الموظف (الكاشير)</label>
+                <select name="user" class="w-full p-2 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-teal-500 bg-white">
+                    <option value="">الكل</option>
+                    {% for u in users %}
+                    <option value="{{ u.id }}" {% if request.GET.user == u.id|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- General Search -->
+            <div class="col-span-2">
+                <label class="block text-xs font-bold text-gray-500 mb-1">بحث (رقم الفاتورة / اسم العميل / هاتف)</label>
+                <div class="relative">
+                    <input type="text" name="q" value="{{ request.GET.q }}" placeholder="بحث..." class="w-full p-2 pl-8 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-teal-500">
+                    <svg class="w-4 h-4 absolute left-2.5 top-2.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+            </div>
+
+            <!-- Filter Actions -->
+            <div class="col-span-1 flex gap-2">
+                <button type="submit" class="flex-1 bg-teal-600 text-white py-2 rounded text-sm font-bold hover:bg-teal-700">تصفية</button>
+                
+                <a href="{% url 'order_list' %}" class="px-3 py-2 bg-gray-200 text-gray-600 rounded text-sm font-bold hover:bg-gray-300 flex items-center justify-center" title="مسح الفلاتر">✕</a>
+
+                <!-- TOP PRINT BUTTON (Fast Print All) -->
+                <button type="button" onclick="window.print()" class="px-3 py-2 bg-indigo-600 text-white rounded text-sm font-bold hover:bg-indigo-700 flex items-center justify-center" title="طباعة القائمة">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 3. Orders Table -->
+    <div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto">
+            <table class="w-full text-right">
+                <thead class="bg-gray-50 text-gray-600 font-medium border-b text-xs uppercase">
+                    <tr>
+                        <th class="py-3 px-4">رقم الفاتورة</th>
+                        <th class="py-3 px-4">التاريخ</th>
+                        <th class="py-3 px-4">العميل</th>
+                        <th class="py-3 px-4">المطلوب</th>
+                        <th class="py-3 px-4">المدفوع</th>
+                        <th class="py-3 px-4 text-center">الإجراءات والطباعة</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                    {% for order in orders %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="py-3 px-4 font-mono font-bold text-indigo-600">#{{ order.id }}</td>
+                        <td class="py-3 px-4 text-gray-500 text-xs">{{ order.created_at|date:"Y-m-d H:i" }}</td>
+                        <td class="py-3 px-4">
+                            <span class="font-bold text-gray-800">{{ order.customer.first_name|default:"عميل نقدي" }}</span>
+                            {% if order.customer %}<div class="text-[10px] text-gray-400">{{ order.customer.phone }}</div>{% endif %}
+                        </td>
+                        <td class="py-3 px-4 font-bold">{{ order.total_amount|floatformat:2 }}</td>
+                        <td class="py-3 px-4 font-bold text-green-600">{{ order.received_amount|floatformat:2 }}</td>
+                        <td class="py-3 px-4 text-center">
+                            <div class="flex items-center justify-center gap-2">
+                                
+                                <!-- 1. Shipping Link -->
+                                {% if order.shipment %}
+                                <a href="{% url 'shipping_dashboard' %}?q={{ order.id }}" class="text-blue-600 hover:scale-110 transition" title="عرض الشحنة"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg></a>
+                                {% else %}
+                                <a href="{% url 'create_shipment' order.id %}" class="text-gray-400 hover:text-teal-600 transition" title="شحن"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path></svg></a>
+                                {% endif %}
+
+                                <span class="text-gray-200">|</span>
+
+                                <!-- 2. Browser Print / Popups -->
+                                <div class="flex gap-1 bg-gray-50 p-1 rounded-lg border">
+                                    <button onclick="openThermalPopup('{{ order.id }}')" class="px-1.5 py-0.5 text-[10px] font-bold bg-white text-blue-600 border rounded shadow-sm hover:bg-blue-600 hover:text-white transition" title="Thermal View">T</button>
+                                    <a href="{% url 'download_invoice_pdf' order.id %}?size=a4" target="_blank" class="px-1.5 py-0.5 text-[10px] font-bold bg-white text-gray-600 border rounded shadow-sm hover:text-indigo-600 transition" title="A4 PDF">A4</a>
+                                    <a href="{% url 'download_invoice_pdf' order.id %}?size=a5" target="_blank" class="px-1.5 py-0.5 text-[10px] font-bold bg-white text-gray-600 border rounded shadow-sm hover:text-purple-600 transition" title="A5 PDF">A5</a>
+                                </div>
+
+                                <!-- 3. Direct Silent Print (Fast) -->
+                                <div class="flex gap-1">
+                                    <button onclick="printDirect('{{ order.id }}', 'thermal', this)" class="w-8 h-8 flex items-center justify-center rounded-full bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white transition" title="طباعة حراري سريعة">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                                    </button>
+                                    <button onclick="printDirect('{{ order.id }}', 'a4', this)" class="w-8 h-8 flex items-center justify-center rounded-full bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-600 hover:text-white transition" title="طباعة A4 سريعة">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                                    </button>
+                                </div>
+
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="py-10 text-center text-gray-500">لا توجد مبيعات حالياً</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    /** Opens a thermal popup for browser printing */
+    function openThermalPopup(orderId) {
+        const url = `/sales/invoice/${orderId}/?style=thermal`;
+        const width = 450;
+        const left = (screen.width / 2) - (width / 2);
+        window.open(url, 'ThermalPrint', `width=${width},height=700,left=${left},top=100,menubar=no,status=no`);
+    }
+
+    /** Direct Silent Print (Fast) via Server */
+    function printDirect(orderId, size, btn) {
+        // Visual feedback
+        const originalContent = btn.innerHTML;
+        btn.innerHTML = '<svg class="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M4 12a8 8 0 018-8"></path></svg>';
+        btn.disabled = true;
+
+        fetch(`/sales/invoice/print-direct/${orderId}/?size=${size}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Success state
+                    btn.classList.replace('text-red-600', 'text-green-600');
+                    btn.classList.replace('bg-red-50', 'bg-green-50');
+                    btn.innerHTML = '✓';
+                } else {
+                    alert('خطأ: ' + data.message);
+                    btn.innerHTML = originalContent;
+                }
+            })
+            .catch(() => alert('فشل الاتصال'))
+            .finally(() => {
+                setTimeout(() => {
+                    btn.innerHTML = originalContent;
+                    btn.disabled = false;
+                    btn.classList.remove('text-green-600', 'bg-green-50');
+                }, 2000);
+            });
+    }
+</script>
+{% endblock %}

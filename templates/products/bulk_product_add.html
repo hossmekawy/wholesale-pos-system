@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+
+{% block title %}إضافة منتجات متعددة{% endblock %}
+
+{% block content %}
+<div class="max-w-full mx-auto">
+    <!-- Header -->
+    <div class="md:flex md:items-center md:justify-between mb-6">
+        <div class="min-w-0 flex-1">
+            <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
+                <i class="fas fa-boxes text-teal-600 ml-2"></i> إضافة منتجات متعددة (Bulk Add)
+            </h2>
+        </div>
+        <div class="mt-4 flex md:ml-4 md:mt-0 gap-3">
+            <button type="button" onclick="addRows(5)" class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
+                <i class="fas fa-plus ml-2 text-gray-500"></i> إضافة 5 صفوف
+            </button>
+            <button type="button" onclick="saveAll()" class="inline-flex items-center rounded-md bg-teal-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 transition-colors">
+                <i class="fas fa-save ml-2"></i> حفظ الكل
+            </button>
+        </div>
+    </div>
+
+    <!-- Global Settings Panel -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+            <div>
+                <label for="globalWarehouse" class="block text-sm font-medium leading-6 text-gray-900">
+                    المخزن (للرصيد الافتتاحي)
+                </label>
+                <div class="mt-2">
+                    <select id="globalWarehouse" class="block w-full rounded-md border-0 py-2 pr-3 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-teal-600 sm:text-sm sm:leading-6">
+                        {% for wh in warehouses %}
+                            <option value="{{ wh.id }}">{{ wh.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <div class="md:col-span-2 text-sm text-gray-500 bg-blue-50 p-3 rounded-md border border-blue-100">
+                <div class="flex gap-2">
+                    <i class="fas fa-info-circle text-blue-500 mt-0.5"></i>
+                    <div>
+                        <p class="font-medium text-blue-700">ملاحظات النظام:</p>
+                        <ul class="list-disc list-inside mt-1 space-y-1 text-blue-600">
+                            <li>القيم الافتراضية: الوحدة (قطعة PCS)، تنبيه النواقص (48)، الحالة (نشط).</li>
+                            <li>السعر المُدخل سيتم تطبيقه تلقائياً على: سعر القطاعي، سعر الجملة، وسعر نص الجملة.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Table -->
+    <div class="flow-root">
+        <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
+            <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
+                <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg">
+                    <table class="min-w-full divide-y divide-gray-300" id="bulkTable">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="py-3.5 pl-4 pr-3 text-right text-sm font-semibold text-gray-900 sm:pl-6 w-12">#</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-48">كود المنتج (SKU)</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900">اسم المنتج <span class="text-red-500">*</span></th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-40">القسم</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-40">المورد</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900">المواصفات</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-32">التكلفة</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-32">البيع</th>
+                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-24">الكمية</th>
+                                <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6 w-24">
+                                    <span class="sr-only">حفظ</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 bg-white">
+                            <!-- Rows inserted via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let rowCount = 0;
+    const startSku = {{ start_sku|default:"10001" }};
+
+    document.addEventListener('DOMContentLoaded', function() {
+        addRows(10); // Start with 10 rows
+    });
+
+    function addRows(count) {
+        const tbody = document.querySelector('#bulkTable tbody');
+        for (let i = 0; i < count; i++) {
+            rowCount++;
+            const tr = document.createElement('tr');
+            tr.id = `row-${rowCount}`;
+            tr.className = 'hover:bg-gray-50 transition-colors';
+            
+            // Categories Options
+            let categoriesOpts = '<option value="">-- اختر --</option>';
+            {% for cat in categories %}
+                categoriesOpts += `<option value="{{ cat.id }}">{{ cat.name }}</option>`;
+            {% endfor %}
+
+            // Suppliers Options
+            let suppliersOpts = '<option value="">-- اختر --</option>';
+            {% for sup in suppliers %}
+                suppliersOpts += `<option value="{{ sup.id }}">{{ sup.name }}</option>`;
+            {% endfor %}
+
+            tr.innerHTML = `
+                <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-500 sm:pl-6 text-center">${rowCount}</td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <div class="flex rounded-md shadow-sm">
+                        <input type="text" name="sku" class="sku-input block w-full rounded-r-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="SKU">
+                        <button type="button" onclick="autoIncrementSku(this)" tabindex="-1" class="relative -mr-px inline-flex items-center gap-x-1.5 rounded-l-md px-2 py-1.5 text-xs font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+                            +1
+                        </button>
+                    </div>
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <input type="text" name="name" required class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="اسم المنتج">
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <select name="category" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6">
+                        ${categoriesOpts}
+                    </select>
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <select name="supplier" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6">
+                        ${suppliersOpts}
+                    </select>
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <input type="text" name="material" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="مواصفات">
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <div class="relative rounded-md shadow-sm">
+                        <input type="number" name="cost_price" step="0.01" class="block w-full rounded-md border-0 py-1.5 pr-2 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="0.00">
+                    </div>
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <div class="relative rounded-md shadow-sm">
+                        <input type="number" name="sell_price" step="0.01" class="block w-full rounded-md border-0 py-1.5 pr-2 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="0.00">
+                    </div>
+                </td>
+                
+                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                    <input type="number" name="quantity" step="1" value="0" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6 text-center">
+                </td>
+                
+                <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-center text-sm font-medium sm:pr-6">
+                    <div class="flex items-center justify-center gap-2">
+                        <button type="button" onclick="saveRow(${rowCount})" class="save-btn text-teal-600 hover:text-teal-900 transition-colors p-1 rounded hover:bg-teal-50">
+                            <i class="fas fa-save text-lg"></i>
+                        </button>
+                        <span class="status-icon w-6 h-6 flex items-center justify-center"></span>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        }
+        
+        // Auto-fill SKU for first empty row if it's the very first load
+        if(rowCount === count) {
+             const firstInput = document.querySelector('#row-1 .sku-input');
+             if(firstInput) firstInput.value = startSku;
+        }
+    }
+
+    function autoIncrementSku(btn) {
+        const currentRow = btn.closest('tr');
+        const currentInput = currentRow.querySelector('.sku-input');
+        
+        // Try to find previous SKU in DOM
+        let prevRow = currentRow.previousElementSibling;
+        let foundSku = null;
+
+        while(prevRow) {
+            const prevInput = prevRow.querySelector('.sku-input');
+            if(prevInput && prevInput.value) {
+                foundSku = prevInput.value;
+                break;
+            }
+            prevRow = prevRow.previousElementSibling;
+        }
+
+        if (foundSku) {
+            // Check if it's a number
+            if (!isNaN(foundSku)) {
+                currentInput.value = parseInt(foundSku) + 1;
+            } else {
+                // Try to extract number from string
+                const match = foundSku.match(/(\d+)$/);
+                if (match) {
+                    const number = parseInt(match[1]);
+                    const prefix = foundSku.slice(0, match.index);
+                    currentInput.value = prefix + (number + 1);
+                } else {
+                    alert('لا يمكن استنتاج التسلسل الرقمي من الـ SKU السابق.');
+                }
+            }
+        } else {
+            // Use global start SKU if no previous row
+             currentInput.value = startSku;
+        }
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    async function saveRow(rowId) {
+        const row = document.getElementById(`row-${rowId}`);
+        const inputs = row.querySelectorAll('input, select');
+        const data = {};
+        
+        // Collect data
+        let hasData = false;
+        inputs.forEach(input => {
+            data[input.name] = input.value;
+            if(input.value && input.name !== 'quantity') hasData = true; 
+        });
+
+        // Basic validation before network request
+        if (!data['sku'] || !data['name']) {
+             alert(`الرجاء إدخال الاسم و SKU للصف رقم ${rowId}`);
+             return;
+        }
+
+        // Add warehouse context
+        data['warehouse_id'] = document.getElementById('globalWarehouse').value;
+
+        // Visual Feedback - Loading
+        const btn = row.querySelector('.save-btn');
+        const icon = row.querySelector('.status-icon');
+        const originalBtnInner = btn.innerHTML;
+        
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        icon.innerHTML = '';
+
+        try {
+            const response = await fetch("{% url 'bulk_product_save_ajax' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // Success styling
+                row.classList.remove('hover:bg-gray-50');
+                row.classList.add('bg-green-50');
+                
+                icon.innerHTML = '<i class="fas fa-check-circle text-green-600 text-lg"></i>';
+                btn.remove(); // Remove save button after success
+                
+                // Lock inputs
+                inputs.forEach(input => {
+                    input.disabled = true;
+                    input.classList.add('bg-gray-100', 'text-gray-500');
+                });
+            } else {
+                // Error styling
+                row.classList.add('bg-red-50');
+                icon.innerHTML = '<i class="fas fa-exclamation-circle text-red-600 text-lg cursor-help" title="' + result.error + '"></i>';
+                
+                btn.innerHTML = originalBtnInner;
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                alert(`خطأ في الصف ${rowId}: ${result.error}`);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            row.classList.add('bg-red-50');
+            btn.innerHTML = originalBtnInner;
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            alert('حدث خطأ في الاتصال بالسيرفر');
+        }
+    }
+
+    async function saveAll() {
+        const rows = document.querySelectorAll('#bulkTable tbody tr');
+        let savedCount = 0;
+        let pendingRows = [];
+
+        // Collect rows that have data and aren't saved yet
+        for (const row of rows) {
+            if (row.querySelector('input').disabled) continue; // Skip already saved
+            
+            const sku = row.querySelector('input[name="sku"]').value;
+            const name = row.querySelector('input[name="name"]').value;
+            
+            if (sku && name) {
+                pendingRows.push(row);
+            }
+        }
+
+        if (pendingRows.length === 0) {
+            alert('لم يتم العثور على صفوف جديدة جاهزة للحفظ (تأكد من إدخال الاسم و SKU).');
+            return;
+        }
+
+        // Process sequentially to avoid overwhelming server or race conditions with SKU if logic was server-side
+        for (const row of pendingRows) {
+            const rowId = row.id.split('-')[1];
+            await saveRow(rowId);
+            savedCount++;
+        }
+    }
+</script>
+{% endblock %}

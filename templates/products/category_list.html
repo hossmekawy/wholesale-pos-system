@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-6">
+    <h2 class="text-xl font-semibold text-gray-800">أقسام المنتجات</h2>
+    <a href="{% url 'category_create' %}" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+        + إضافة قسم جديد
+    </a>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    {% for category in categories %}
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition group relative">
+        <div class="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
+            <a href="{% url 'category_update' category.pk %}" class="text-blue-500 hover:text-blue-700"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></a>
+            <a href="{% url 'category_delete' category.pk %}" class="text-red-500 hover:text-red-700"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></a>
+        </div>
+        
+        <div class="flex items-center gap-3 mb-3">
+            <div class="p-2 bg-purple-50 text-purple-600 rounded-lg">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800">{{ category.name }}</h3>
+        </div>
+        <p class="text-gray-500 text-sm mb-4 min-h-[40px]">{{ category.description|default:"لا يوجد وصف"|truncatechars:80 }}</p>
+        
+        <div class="pt-4 border-t border-gray-50 flex justify-between items-center text-sm">
+            <span class="text-gray-400">عدد المنتجات:</span>
+            <span class="font-bold text-gray-700 bg-gray-100 px-2 py-1 rounded">{{ category.products.count }}</span>
+        </div>
+    </div>
+    {% empty %}
+    <p class="col-span-3 text-center text-gray-500 py-10">لا توجد أقسام مضافة حالياً.</p>
+    {% endfor %}
+</div>
+{% endblock %}

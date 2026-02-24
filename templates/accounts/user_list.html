@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-6">
+    <h2 class="text-xl font-semibold text-gray-800">إدارة المستخدمين</h2>
+    <a href="{% url 'user_create' %}" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition shadow-sm">
+        + إضافة مستخدم جديد
+    </a>
+</div>
+
+<div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+    <div class="overflow-x-auto">
+        <table class="w-full text-right">
+            <thead class="bg-gray-50 text-gray-600 font-medium border-b">
+                <tr>
+                    <th class="py-3 px-6">اسم المستخدم</th>
+                    <th class="py-3 px-6">الاسم الكامل</th>
+                    <th class="py-3 px-6">البريد الإلكتروني</th>
+                    <th class="py-3 px-6">الصلاحية</th>
+                    <th class="py-3 px-6 text-center">إجراءات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for user in users %}
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="py-3 px-6 font-medium text-gray-800">
+                        {{ user.username }}
+                    </td>
+                    <td class="py-3 px-6 text-gray-700">
+                        {{ user.get_full_name|default:"-" }}
+                    </td>
+                    <td class="py-3 px-6 text-gray-500 font-mono text-sm">
+                        {{ user.email|default:"-" }}
+                    </td>
+                    <td class="py-3 px-6">
+                        {% if user.is_superuser %}
+                            <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs font-bold">مدير نظام (Superuser)</span>
+                        {% elif user.groups.first.name == 'Managers' %}
+                            <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-bold">مدير</span>
+                        {% else %}
+                            <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">موظف</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-6 text-center">
+                        <div class="flex item-center justify-center gap-2">
+                            {% if not user.is_superuser %}
+                            <a href="{% url 'user_delete' user.pk %}" onclick="return confirm('هل أنت متأكد من حذف هذا المستخدم؟');" class="text-red-500 hover:text-red-700 bg-red-50 p-1 rounded" title="حذف">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </a>
+                            {% else %}
+                            <span class="text-gray-300 cursor-not-allowed p-1">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                            </span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="py-8 text-center text-gray-500">لا يوجد مستخدمين إضافيين.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

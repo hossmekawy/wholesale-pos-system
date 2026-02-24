@@ -1,0 +1,152 @@
+from django.db import models
+from django.db.models import Sum
+
+class Category(models.Model):
+    name = models.CharField(max_length=100, verbose_name="اسم القسم")
+    description = models.TextField(blank=True, null=True, verbose_name="وصف القسم")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
+
+    class Meta:
+        verbose_name_plural = "الأقسام"
+        verbose_name = "قسم"
+
+    def __str__(self):
+        return self.name
+
+class Supplier(models.Model):
+    name = models.CharField(max_length=200, verbose_name="اسم الشركة/المورد")
+    contact_name = models.CharField(max_length=100, blank=True, verbose_name="اسم المسؤول")
+    phone = models.CharField(max_length=20, verbose_name="رقم الهاتف")
+    email = models.EmailField(blank=True, verbose_name="البريد الإلكتروني")
+    address = models.TextField(blank=True, verbose_name="العنوان")
+
+    class Meta:
+        verbose_name_plural = "الموردين"
+        verbose_name = "مورد"
+
+    def __str__(self):
+        return self.name
+
+class Product(models.Model):
+    UNIT_CHOICES = [
+        ('MTR', 'متر'),
+        ('YRD', 'ياردة'),
+        ('ROLL', 'رول / توب'),
+        ('PCS', 'قطعة'),
+        ('KG', 'كيلوجرام'),
+    ]
+
+    name = models.CharField(max_length=200, verbose_name="اسم المنتج")
+    sku = models.CharField(max_length=50, unique=True, help_text="الباركود أو كود المنتج الفريد", verbose_name="كود المنتج / SKU")
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, related_name='products', verbose_name="القسم")
+    supplier = models.ForeignKey(Supplier, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="المورد")
+    
+    # Textile specific fields
+    material = models.CharField(max_length=100, blank=True, help_text="مثال: قطن، حرير، بوليستر", verbose_name="الخامة")
+    pattern = models.CharField(max_length=100, blank=True, help_text="مثال: كاروهات، مشجر، سادة", verbose_name="النقشة")
+    color = models.CharField(max_length=50, blank=True, verbose_name="اللون")
+    
+    # Pricing Tiers
+    cost_price = models.DecimalField(max_digits=10, decimal_places=2, help_text="سعر الشراء من المورد", verbose_name="سعر التكلفة")
+    
+    price_retail = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="سعر قطاعي")
+    price_semi_wholesale = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="سعر نص جملة")
+    price_wholesale = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="سعر جملة")
+
+    # Stock (Global Total - Computed from Warehouses)
+    stock_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="إجمالي الكمية (كل المخازن)")
+    
+    unit_measure = models.CharField(max_length=4, choices=UNIT_CHOICES, default='MTR', verbose_name="وحدة القياس")
+    
+    low_stock_threshold = models.DecimalField(max_digits=10, decimal_places=2, default=10.00, verbose_name="حد التنبيه للنواقص")
+    pieces_per_package = models.PositiveIntegerField(default=48, verbose_name="قطع في الشيكارة", help_text="عدد القطع في كل شيكارة (الافتراضي: 48)")
+    is_active = models.BooleanField(default=True, verbose_name="نشط (متاح للبيع)")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإضافة")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="آخر تحديث")
+
+    class Meta:
+        verbose_name_plural = "المنتجات"
+        verbose_name = "منتج"
+
+    def __str__(self):
+        return f"{self.name} ({self.sku})"
+
+    @property
+    def is_low_stock(self):
+        return self.stock_quantity <= self.low_stock_threshold
+    
+    def calculate_total_stock(self):
+        """Recalculates total stock from all warehouses"""
+        total = self.warehouse_stocks.aggregate(total=Sum('quantity'))['total'] or 0
+        self.stock_quantity = total
+        self.save(update_fields=['stock_quantity'])
+
+
+# --- NEW WAREHOUSE MODELS ---
+
+class Warehouse(models.Model):
+    name = models.CharField(max_length=100, verbose_name="اسم المخزن")
+    address = models.TextField(blank=True, verbose_name="العنوان")
+    is_active = models.BooleanField(default=True, verbose_name="نشط")
+    is_sales_point = models.BooleanField(default=False, verbose_name="منفذ بيع (يظهر في الكاشير)")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "مخزن"
+        verbose_name_plural = "المخازن"
+
+    def __str__(self):
+        return self.name
+
+class WarehouseStock(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='warehouse_stocks', verbose_name="المنتج")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name='stocks', verbose_name="المخزن")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الكمية")
+    
+    class Meta:
+        unique_together = ('product', 'warehouse')
+        verbose_name = "رصيد منتج في مخزن"
+        verbose_name_plural = "أرصدة المخازن"
+
+    def __str__(self):
+        return f"{self.product.name} - {self.warehouse.name}: {self.quantity}"
+
+
+class StockTransaction(models.Model):
+    TRANSACTION_TYPES = [
+        ('IN', 'إضافة للمخزن (شراء)'),
+        ('OUT', 'سحب من المخزن (بيع)'),
+        ('RET', 'مرتجع من عميل'),
+        ('TRN', 'تحويل بين مخازن'), # New Type
+        ('ADJ', 'تسوية جرد'), # Adjusted Type
+    ]
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='transactions', verbose_name="المنتج")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="المخزن") # New Field
+    
+    transaction_type = models.CharField(max_length=3, choices=TRANSACTION_TYPES, verbose_name="نوع الحركة")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="الكمية")
+    
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="سعر الوحدة")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="قيمة الخصم")
+    reference_number = models.CharField(max_length=50, blank=True, verbose_name="رقم الفاتورة/المرجع")
+    
+    note = models.TextField(blank=True, verbose_name="ملاحظات")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الحركة")
+
+    class Meta:
+        verbose_name_plural = "حركات المخزن"
+        verbose_name = "حركة مخزنية"
+
+    def save(self, *args, **kwargs):
+        if not self.pk and self.transaction_type == 'OUT' and self.unit_price == 0:
+            if self.product:
+                self.unit_price = self.product.price_retail
+        super().save(*args, **kwargs)
+
+    @property
+    def total_price(self):
+        return (self.quantity * self.unit_price) - self.discount
+
+    def __str__(self):
+        return f"{self.get_transaction_type_display()} - {self.product.name} ({self.quantity})"

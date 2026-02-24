@@ -1,0 +1,48 @@
+from django import forms
+from .models import SystemSetting
+
+TAILWIND_INPUT = 'w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-300 rounded-md focus:border-teal-500 focus:outline-none focus:ring focus:ring-teal-300 focus:ring-opacity-40'
+TAILWIND_CHECKBOX = 'w-5 h-5 text-teal-600 rounded border-gray-300 focus:ring-teal-500'
+TAILWIND_SELECT = 'w-full px-4 py-2 mt-2 text-gray-700 bg-white border border-gray-300 rounded-md focus:border-teal-500 focus:outline-none focus:ring focus:ring-teal-300 focus:ring-opacity-40'
+
+class SystemSettingForm(forms.ModelForm):
+    # حقل وهمي لرفع الصورة
+    logo_upload = forms.ImageField(required=False, label="رفع اللوجو", widget=forms.FileInput(attrs={'class': 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100'}))
+
+    # Explicitly define printer_name to use a ChoiceField (Dropdown)
+    # We initialize choices as empty list, then populate in __init__
+    printer_name = forms.ChoiceField(
+        choices=[], 
+        required=False, 
+        label="الطابعة الأساسية", 
+        widget=forms.Select(attrs={'class': TAILWIND_SELECT})
+    )
+
+    class Meta:
+        model = SystemSetting
+        fields = ['shop_name', 'address', 'phone', 'return_policy', 'thank_you_text', 'show_qr', 'qr_link', 'printer_name']
+        widgets = {
+            'shop_name': forms.TextInput(attrs={'class': TAILWIND_INPUT}),
+            'address': forms.Textarea(attrs={'class': TAILWIND_INPUT, 'rows': 2}),
+            'phone': forms.TextInput(attrs={'class': TAILWIND_INPUT}),
+            'return_policy': forms.Textarea(attrs={'class': TAILWIND_INPUT, 'rows': 2}),
+            'thank_you_text': forms.TextInput(attrs={'class': TAILWIND_INPUT}),
+            'show_qr': forms.CheckboxInput(attrs={'class': TAILWIND_CHECKBOX}),
+            'qr_link': forms.TextInput(attrs={'class': TAILWIND_INPUT, 'placeholder': 'أدخل الرابط هنا (مثال: صفحة الفيسبوك)'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        # Extract 'printer_choices' if passed from the view
+        printer_choices = kwargs.pop('printer_choices', [])
+        super(SystemSettingForm, self).__init__(*args, **kwargs)
+        
+        # Populate the printer selection dropdown
+        # Ensure we have a default empty option if needed, though get_available_printers usually handles it
+        if printer_choices:
+            self.fields['printer_name'].choices = printer_choices
+        else:
+            self.fields['printer_name'].choices = [('', 'لا توجد طابعات متاحة')]
+            
+        # IMPORTANT: Set initial value if instance has one
+        if self.instance and self.instance.printer_name:
+             self.fields['printer_name'].initial = self.instance.printer_name
