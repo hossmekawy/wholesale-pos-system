@@ -50,6 +50,88 @@ def get_filtered_products(request):
     return queryset
 
 
+# ==========================================
+# NEW FEATURE 1: Public Product Page
+# ==========================================
+def public_product_detail(request, sku):
+    product = get_object_or_404(Product, sku=sku, is_active=True)
+    # Get base URL to ensure QR points exactly here, but for rendering page we just need product
+    return render(request, 'products/product_public.html', {
+        'product': product, 
+        'title': product.name,
+        'public_url': request.build_absolute_uri()
+    })
+
+
+# ==========================================
+# NEW FEATURE 2: Print QR Codes (A4)
+# ==========================================
+@login_required
+@user_passes_test(is_manager)
+def print_product_qrs(request):
+    # This uses the same filtering as the list, meaning it can print "by category"
+    queryset = get_filtered_products(request)
+    
+    # If explicit IDs were selected (for "custom selection" printing)
+    selected_ids = request.GET.get('ids', '')
+    if selected_ids:
+        id_list = [int(i) for i in selected_ids.split(',') if i.isdigit()]
+        queryset = queryset.filter(id__in=id_list)
+
+    # Get the base host URL to generate full QR code links
+    base_url = request.build_absolute_uri('/')[:-1]
+
+    return render(request, 'products/print_qrs.html', {
+        'products': queryset, 
+        'base_url': base_url,
+        'title': 'طباعة QR للمنتجات'
+    })
+
+
+# ==========================================
+# NEW FEATURE 3: Bulk Price Management
+# ==========================================
+@login_required
+@user_passes_test(is_manager)
+def bulk_price_manage(request):
+    categories = Category.objects.all()
+    products = get_filtered_products(request)
+    
+    return render(request, 'products/bulk_price_manage.html', {
+        'products': products,
+        'categories': categories,
+        'title': 'الإدارة المجمعة للأسعار',
+        'query_params': request.GET.copy()
+    })
+
+@login_required
+@user_passes_test(is_manager)
+@require_POST
+def bulk_price_save_api(request):
+    try:
+        data = json.loads(request.body)
+        items = data.get('items', [])
+        
+        if not items:
+            return JsonResponse({'success': False, 'error': 'لا توجد بيانات للتحديث'})
+
+        with db_transaction.atomic():
+            for item in items:
+                try:
+                    product = Product.objects.get(id=item.get('id'))
+                    product.price_retail = float(item.get('price_retail', product.price_retail))
+                    product.price_semi_wholesale = float(item.get('price_semi_wholesale', product.price_semi_wholesale))
+                    product.price_wholesale = float(item.get('price_wholesale', product.price_wholesale))
+                    product.save(update_fields=['price_retail', 'price_semi_wholesale', 'price_wholesale'])
+                except (Product.DoesNotExist, ValueError, TypeError):
+                    continue # Skip invalid items
+
+        return JsonResponse({'success': True, 'message': f'تم تحديث أسعار {len(items)} منتج بنجاح.'})
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
 # --- Sold Items List (Dashboard View) ---
 @login_required
 @user_passes_test(is_manager)

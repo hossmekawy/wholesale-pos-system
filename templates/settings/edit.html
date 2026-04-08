@@ -2,10 +2,16 @@
 
 {% block content %}
 <div class="max-w-4xl mx-auto">
-    
+
     <div class="flex items-center gap-3 mb-6">
         <div class="p-3 bg-gray-800 text-white rounded-lg">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                </path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
         </div>
         <h2 class="text-2xl font-bold text-gray-800">إعدادات النظام والفواتير</h2>
     </div>
@@ -19,20 +25,21 @@
     {% endfor %}
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+    <form method="post" enctype="multipart/form-data"
+        class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
         {% csrf_token %}
-        
+
         <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
-            
+
             <!-- القسم الأيمن: البيانات -->
             <div class="space-y-6">
                 <h3 class="text-lg font-semibold text-teal-700 border-b pb-2">بيانات المحل (رأس الفاتورة)</h3>
-                
+
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">اسم المحل</label>
                     {{ form.shop_name }}
                 </div>
-                
+
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">أرقام الهاتف</label>
                     {{ form.phone }}
@@ -59,19 +66,22 @@
                     <label class="block text-sm font-bold text-teal-800 mb-2">
                         <i class="fas fa-print ml-1"></i> الطابعة الأساسية (Direct Print)
                     </label>
-                    <select name="printer_name" class="w-full border border-gray-300 rounded-md p-2 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-gray-700">
+                    <select name="printer_name"
+                        class="w-full border border-gray-300 rounded-md p-2 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-gray-700">
                         <option value="">-- اختر طابعة --</option>
                         {% for printer in available_printers %}
-                            <option value="{{ printer }}" {% if form.instance.printer_name == printer %}selected{% endif %}>
-                                {{ printer }}
-                            </option>
+                        <option value="{{ printer }}" {% if form.instance.printer_name == printer %}selected{% endif %}>
+                            {{ printer }}
+                        </option>
                         {% endfor %}
                         <!-- If stored printer is not in list (e.g. offline), show it anyway -->
                         {% if form.instance.printer_name and form.instance.printer_name not in available_printers %}
-                            <option value="{{ form.instance.printer_name }}" selected>{{ form.instance.printer_name }} (غير متصلة حالياً)</option>
+                        <option value="{{ form.instance.printer_name }}" selected>{{ form.instance.printer_name }} (غير
+                            متصلة حالياً)</option>
                         {% endif %}
                     </select>
-                    <p class="text-xs text-teal-600 mt-1">يجب أن تكون الطابعة معرفة على الجهاز الذي يعمل عليه السيرفر</p>
+                    <p class="text-xs text-teal-600 mt-1">يجب أن تكون الطابعة معرفة على الجهاز الذي يعمل عليه السيرفر
+                    </p>
                 </div>
 
                 <div>
@@ -89,7 +99,7 @@
                         {{ form.show_qr }}
                         <label class="text-sm font-medium text-gray-700">طباعة QR Code أسفل الفاتورة</label>
                     </div>
-                    
+
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">رابط الـ QR (اختياري)</label>
                         {{ form.qr_link }}
@@ -108,10 +118,72 @@
         </div>
 
         <div class="bg-gray-50 px-6 py-4 flex justify-end">
-            <button type="submit" class="px-6 py-2 bg-teal-600 text-white font-bold rounded-lg hover:bg-teal-700 transition shadow-sm">
+            <button type="submit"
+                class="px-6 py-2 bg-teal-600 text-white font-bold rounded-lg hover:bg-teal-700 transition shadow-sm">
                 حفظ التعديلات
             </button>
         </div>
     </form>
+
+    <!-- Database Backup and Restore Card -->
+    <div class="mt-8 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden mb-6">
+        <div class="p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">النسخ الاحتياطي لقاعدة البيانات</h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- تحميل النسخة الاحتياطية -->
+                <div
+                    class="bg-blue-50 p-6 rounded-lg border border-blue-200 flex flex-col items-center justify-center text-center">
+                    <div class="p-3 bg-blue-100 text-blue-600 rounded-full mb-3">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                    </div>
+                    <h4 class="text-lg font-bold text-blue-800 mb-2">تحميل نسخة احتياطية</h4>
+                    <p class="text-sm text-blue-600 mb-4">قم بتحميل نسخة كاملة من قاعدة البيانات (.db) للاحتفاظ بها في
+                        مكان آمن.</p>
+                    <a href="{% url 'download_database' %}"
+                        class="px-6 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition shadow-sm inline-flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        تنزيل الآن
+                    </a>
+                </div>
+
+                <!-- استعادة النسخة الاحتياطية -->
+                <div
+                    class="bg-red-50 p-6 rounded-lg border border-red-200 flex flex-col items-center justify-center text-center">
+                    <div class="p-3 bg-red-100 text-red-600 rounded-full mb-3">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                    </div>
+                    <h4 class="text-lg font-bold text-red-800 mb-2">استعادة نسخة احتياطية</h4>
+                    <p class="text-sm text-red-600 mb-4">قم برفع ملف قاعدة البيانات (.db) أو (.sqlite3) لاستعادة
+                        البيانات السابقة. <strong>تحذير:</strong> سيتم استبدال البيانات الحالية بالكامل.</p>
+
+                    <form action="{% url 'import_database' %}" method="post" enctype="multipart/form-data"
+                        class="w-full flex flex-col gap-3">
+                        {% csrf_token %}
+                        <input type="file" name="db_file" accept=".db,.sqlite3" required
+                            class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 mb-2">
+                        <button type="submit"
+                            onclick="return confirm('هل أنت متأكد من استعادة النسخة الاحتياطية؟ سيتم مسح جميع البيانات الحالية بالكامل! ينصح بشدة أخذ نسخة احتياطية قبل القيام بهذه العملية.')"
+                            class="px-6 py-2 bg-red-600 text-white font-bold rounded-lg hover:bg-red-700 transition shadow-sm inline-flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                            </svg>
+                            استعادة البيانات
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}

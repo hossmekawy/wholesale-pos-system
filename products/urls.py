@@ -2,19 +2,28 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    # --- PUBLIC ROUTE ---
+    path('p/<str:sku>/', views.public_product_detail, name='public_product_detail'),
+
     # --- Products Management ---
     path('products/', views.product_list, name='product_list'),
     
-    # NEW EXPORT & IMPORT URLS
+    # EXPORT & IMPORT URLS
     path('products/export/excel/', views.export_products_excel, name='export_products_excel'),
     path('products/export/pdf/', views.export_products_pdf, name='export_products_pdf'),
     path('products/export/barcode/', views.export_products_barcode, name='export_products_barcode'),
+    path('products/print/qrs/', views.print_product_qrs, name='print_product_qrs'), # NEW: Print QRs
     path('products/import/excel/', views.import_products_excel, name='import_products_excel'),
     path('products/import/template/', views.download_import_template, name='download_import_template'),
 
     path('products/add/', views.product_create, name='product_create'),
     path('products/bulk-add/', views.bulk_product_add_view, name='bulk_product_add'),
     path('api/products/bulk-save/', views.bulk_product_save_ajax, name='bulk_product_save_ajax'),
+    
+    # BULK PRICE MANAGEMENT
+    path('products/bulk-price/', views.bulk_price_manage, name='bulk_price_manage'),
+    path('api/products/bulk-price/save/', views.bulk_price_save_api, name='bulk_price_save_api'),
+
     path('products/<int:pk>/', views.product_detail, name='product_detail'),
     path('products/<int:pk>/edit/', views.product_update, name='product_update'),
     path('products/<int:pk>/delete/', views.product_delete, name='product_delete'),

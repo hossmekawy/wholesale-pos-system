@@ -1,6 +1,9 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
+from django.conf import settings
+from django.http import FileResponse, HttpResponse
+import os
 import base64
 from .models import SystemSetting
 from .forms import SystemSettingForm
@@ -70,3 +73,33 @@ def settings_view(request):
         'title': 'إعدادات النظام',
         'available_printers': [p[0] for p in available_printers] # Pass just names for template loop if needed, or use form field
     })
+
+@login_required
+@user_passes_test(is_manager)
+def download_database(request):
+    db_path = settings.DATABASES['default']['NAME']
+    if os.path.exists(db_path):
+        return FileResponse(open(db_path, 'rb'), as_attachment=True, filename='backup.db')
+    messages.error(request, "لم يتم العثور على ملف قاعدة البيانات.")
+    return redirect('settings_view')
+
+@login_required
+@user_passes_test(is_manager)
+def import_database(request):
+    if request.method == 'POST' and request.FILES.get('db_file'):
+        db_file = request.FILES['db_file']
+        if not db_file.name.endswith('.db') and not db_file.name.endswith('.sqlite3'):
+            messages.error(request, "صيغة الملف غير صحيحة. يجب أن يكون .db أو .sqlite3")
+            return redirect('settings_view')
+            
+        db_path = settings.DATABASES['default']['NAME']
+        
+        try:
+            with open(db_path, 'wb+') as destination:
+                for chunk in db_file.chunks():
+                    destination.write(chunk)
+            messages.success(request, "تم استيراد قاعدة البيانات بنجاح!")
+        except Exception as e:
+            messages.error(request, f"حدث خطأ أثناء استيراد قاعدة البيانات: {e}")
+            
+    return redirect('settings_view')
