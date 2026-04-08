@@ -27,7 +27,7 @@ def get_local_ip():
 if __name__ == '__main__':
     # Detect the IP
     lan_ip = get_local_ip()
-    port = 8000
+    port = 8085
 
     print("----------------------------------------------------------------")
     print(" Textile POS System - Production Server")

@@ -79,7 +79,7 @@ class DailyShift(models.Model):
         ).aggregate(Sum('amount'))['amount__sum'] or Decimal('0.00')
         
         removed_money_trans = transactions.filter(
-            transaction_type__in=['EXPENSE', 'WITHDRAWAL'],
+            transaction_type__in=['EXPENSE', 'WITHDRAWAL', 'SUPPLIER_PAYMENT'],
             account__account_type='CASH_DRAWER'
         ).aggregate(Sum('amount'))['amount__sum'] or Decimal('0.00')
         
@@ -111,6 +111,7 @@ class Transaction(models.Model):
         ('WITHDRAWAL', 'سحب مالك / مسحوبات'),
         ('DEPOSIT', 'إيداع في الخزنة'),
         ('TRANSFER', 'تحويل بين الحسابات'),
+        ('SUPPLIER_PAYMENT', 'سند صرف مورد'),
     )
 
     shift = models.ForeignKey(DailyShift, related_name='transactions', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="الشيفت")
@@ -131,7 +132,7 @@ class Transaction(models.Model):
         
         # تحديث رصيد الحساب باستخدام F expressions لضمان الدقة وتجنب التضارب
         if is_new:
-            if self.transaction_type in ['EXPENSE', 'WITHDRAWAL']:
+            if self.transaction_type in ['EXPENSE', 'WITHDRAWAL', 'SUPPLIER_PAYMENT']:
                 Account.objects.filter(pk=self.account_id).update(balance=F('balance') - self.amount)
             
             elif self.transaction_type in ['INCOME', 'DEPOSIT', 'SALE']:

@@ -9,8 +9,11 @@ from decimal import Decimal
 from .models import Shipment, ShippingCompany, ShipmentLog
 from .forms import ShippingCompanyForm, ShipmentForm, CustomerAddressForm
 from sales.models import Order
+from products.models import Product, WarehouseStock, Warehouse, StockTransaction
 from crm.models import Customer
 from settings.models import SystemSetting
+from financial.models import Account, Transaction, DailyShift
+from sales.utils import get_or_create_active_shift
 
 @login_required
 def shipping_dashboard(request):
@@ -97,10 +100,9 @@ def create_shipment_for_order(request, order_id):
         'title': f'تجهيز شحن للفاتورة #{order.id}'
     })
 
-@csrf_exempt
 @login_required
 def update_shipment_status(request):
-    """AJAX: Update shipment status"""
+    """Update shipment status and handle stock revert on returns"""
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
@@ -109,11 +111,45 @@ def update_shipment_status(request):
             comment = data.get('comment', '')
             
             shipment = get_object_or_404(Shipment, pk=shipment_id)
+            old_status = shipment.status
             shipment.status = new_status
             
-            # If Returned, save reason
-            if new_status == 'returned':
+            # If Returned, save reason and REVERT STOCK
+            if new_status == 'returned' and old_status != 'returned':
                 shipment.return_reason = comment
+                
+                # Revert Stock Logic
+                from django.db import transaction as db_transaction
+                with db_transaction.atomic():
+                    order = shipment.order
+                    # We need to find the warehouse used for this order
+                    # Usually tracked in StockTransaction linked to this order
+                    for item in order.items.all():
+                        product = item.product
+                        qty = item.quantity
+                        
+                        # Try to find the warehouse from StockTransaction
+                        last_st = StockTransaction.objects.filter(
+                            product=product, 
+                            note__contains=f"#{order.id}",
+                            transaction_type='OUT'
+                        ).first()
+                        
+                        warehouse = last_st.warehouse if last_st else Warehouse.objects.filter(is_active=True, is_sales_point=True).first()
+                        
+                        if warehouse:
+                            ws, _ = WarehouseStock.objects.get_or_create(warehouse=warehouse, product=product)
+                            ws.quantity += qty
+                            ws.save()
+                            
+                            # Log Revert Transaction
+                            StockTransaction.objects.create(
+                                product=product,
+                                warehouse=warehouse,
+                                transaction_type='RET',
+                                quantity=qty,
+                                note=f"مرتجع تلقائي (فشل شحن) فاتورة #{order.id}"
+                            )
                 
             shipment.save()
             
@@ -130,10 +166,9 @@ def update_shipment_status(request):
             return JsonResponse({'status': 'error', 'message': str(e)})
     return JsonResponse({'status': 'error'})
 
-@csrf_exempt
 @login_required
 def update_payment_info(request):
-    """AJAX: Update payment amount and method"""
+    """AJAX: Update payment amount and method with Financial recording"""
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
@@ -142,6 +177,10 @@ def update_payment_info(request):
             payment_method = data.get('payment_method')
             
             order = get_object_or_404(Order, pk=order_id)
+            old_received = order.received_amount
+            
+            diff = received_amount - old_received
+            
             order.received_amount = received_amount
             order.payment_method = payment_method
             
@@ -153,6 +192,36 @@ def update_payment_info(request):
                 
             order.save()
             
+            # FINANCIAL INTEGRATION: If there is a positive difference, record it as a Sale
+            if diff > 0:
+                current_shift = get_or_create_active_shift(request.user)
+                
+                # Map method to account
+                acc_type = 'CASH_DRAWER'
+                acc_name = 'درج الكاشير'
+                
+                pm = str(payment_method).lower()
+                if 'visa' in pm or 'bank' in pm:
+                    acc_type, acc_name = 'BANK', 'حساب البنك'
+                elif 'vodafone' in pm or 'wallet' in pm:
+                    acc_type, acc_name = 'VODAFONE_CASH', 'محفظة فودافون كاش'
+                elif 'insta' in pm:
+                    acc_type, acc_name = 'INSTAPAY', 'إنستا باي'
+                
+                account, _ = Account.objects.get_or_create(
+                    account_type=acc_type,
+                    defaults={'name': acc_name, 'balance': 0}
+                )
+                
+                Transaction.objects.create(
+                    shift=current_shift,
+                    account=account,
+                    transaction_type='SALE',
+                    amount=diff,
+                    description=f"تحصيل متبقي شحن فاتورة #{order.id}",
+                    created_by=request.user
+                )
+                
             return JsonResponse({
                 'status': 'success', 
                 'remaining': str(order.remaining_amount),

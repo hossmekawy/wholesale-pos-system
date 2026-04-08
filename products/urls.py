@@ -23,6 +23,10 @@ urlpatterns = [
     # BULK PRICE MANAGEMENT
     path('products/bulk-price/', views.bulk_price_manage, name='bulk_price_manage'),
     path('api/products/bulk-price/save/', views.bulk_price_save_api, name='bulk_price_save_api'),
+    
+    # BULK COST PRICE MANAGEMENT
+    path('products/bulk-cost-price/', views.bulk_cost_price_manage, name='bulk_cost_price_manage'),
+    path('api/products/bulk-cost-price/save/', views.bulk_cost_price_save_api, name='bulk_cost_price_save_api'),
 
     path('products/<int:pk>/', views.product_detail, name='product_detail'),
     path('products/<int:pk>/edit/', views.product_update, name='product_update'),
@@ -43,6 +47,9 @@ urlpatterns = [
     path('suppliers/add/', views.supplier_create, name='supplier_create'),
     path('suppliers/<int:pk>/edit/', views.supplier_update, name='supplier_update'),
     path('suppliers/<int:pk>/delete/', views.supplier_delete, name='supplier_delete'),
+    path('suppliers/<int:pk>/profile/', views.supplier_profile, name='supplier_profile'),
+    path('suppliers/<int:pk>/add-purchase/', views.supplier_add_purchase, name='supplier_add_purchase'),
+    path('suppliers/<int:pk>/add-payment/', views.supplier_add_payment, name='supplier_add_payment'),
     
     # --- Categories Management ---
     path('categories/', views.category_list, name='category_list'),

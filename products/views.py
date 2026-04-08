@@ -10,7 +10,9 @@ import json
 import csv
 
 
-from .models import Product, Category, Supplier, StockTransaction, Warehouse, WarehouseStock
+from .models import Product, Category, Supplier, StockTransaction, Warehouse, WarehouseStock, PurchaseInvoice, SupplierPayment
+from financial.models import Account, Transaction, DailyShift
+from django.utils import timezone
 from .forms import ProductForm, CategoryForm, StockTransactionForm, SupplierForm, WarehouseForm, StockTransferForm
 from settings.models import SystemSetting
 
@@ -127,6 +129,51 @@ def bulk_price_save_api(request):
                     continue # Skip invalid items
 
         return JsonResponse({'success': True, 'message': f'تم تحديث أسعار {len(items)} منتج بنجاح.'})
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+# ==========================================
+# NEW FEATURE 3.5: Bulk Cost Price Management
+# ==========================================
+@login_required
+@user_passes_test(is_manager)
+def bulk_cost_price_manage(request):
+    categories = Category.objects.all()
+    products = get_filtered_products(request)
+    
+    return render(request, 'products/bulk_cost_price_manage.html', {
+        'products': products,
+        'categories': categories,
+        'title': 'تعديل أسعار التكلفة',
+        'query_params': request.GET.copy()
+    })
+
+@login_required
+@user_passes_test(is_manager)
+@require_POST
+def bulk_cost_price_save_api(request):
+    try:
+        data = json.loads(request.body)
+        items = data.get('items', [])
+        
+        if not items:
+            return JsonResponse({'success': False, 'error': 'لا توجد بيانات للتحديث'})
+
+        with db_transaction.atomic():
+            for item in items:
+                try:
+                    product = Product.objects.get(id=item.get('id'))
+                    new_cost = float(item.get('cost_price', product.cost_price))
+                    if new_cost < 0:
+                        continue # Skip negative prices
+                    product.cost_price = new_cost
+                    product.save(update_fields=['cost_price'])
+                except (Product.DoesNotExist, ValueError, TypeError):
+                    continue # Skip invalid items
+
+        return JsonResponse({'success': True, 'message': f'تم تحديث أسعار التكلفة لـ {len(items)} منتج بنجاح.'})
 
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)})
@@ -972,3 +1019,92 @@ def bulk_product_save_ajax(request):
 
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)})
+
+# --- Supplier Financials ---
+@login_required
+@user_passes_test(is_manager)
+def supplier_profile(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    invoices = supplier.invoices.all().order_by('-created_at')
+    payments = supplier.payments.all().order_by('-date')
+    
+    try:
+        from financial.models import Account
+        accounts = Account.objects.filter(is_active=True)
+    except ImportError:
+        accounts = []
+        
+    return render(request, 'products/supplier_profile.html', {
+        'supplier': supplier,
+        'invoices': invoices,
+        'payments': payments,
+        'accounts': accounts,
+        'title': f'كشف حساب المورد: {supplier.name}'
+    })
+
+@login_required
+@user_passes_test(is_manager)
+@require_POST
+def supplier_add_purchase(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    invoice_number = request.POST.get('invoice_number', '')
+    total_amount = request.POST.get('total_amount', 0)
+    discount = request.POST.get('discount', 0)
+    paid_amount = request.POST.get('paid_amount', 0)
+    notes = request.POST.get('notes', '')
+    
+    PurchaseInvoice.objects.create(
+        supplier=supplier,
+        user=request.user,
+        invoice_number=invoice_number,
+        total_amount=total_amount,
+        discount=discount,
+        paid_amount=paid_amount,
+        notes=notes
+    )
+    messages.success(request, 'تمت إضافة الفاتورة بنجاح')
+    return redirect('supplier_profile', pk=supplier.id)
+
+@login_required
+@user_passes_test(is_manager)
+@require_POST
+def supplier_add_payment(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    amount = request.POST.get('amount', 0)
+    account_id = request.POST.get('account_id')
+    notes = request.POST.get('notes', '')
+    payment_method = request.POST.get('payment_method', 'cash')
+    
+    if not account_id:
+        messages.error(request, 'يجب اختيار حساب الدفع')
+        return redirect('supplier_profile', pk=supplier.id)
+        
+    try:
+        from financial.models import Account, Transaction, DailyShift
+        account = get_object_or_404(Account, id=account_id)
+        if float(amount) <= 0:
+            messages.error(request, 'المبلغ غير صحيح')
+            return redirect('supplier_profile', pk=supplier.id)
+            
+        payment = SupplierPayment.objects.create(
+            supplier=supplier,
+            user=request.user,
+            amount=amount,
+            payment_method=payment_method,
+            notes=notes
+        )
+        
+        shift = DailyShift.objects.filter(employee=request.user, is_closed=False).last()
+        Transaction.objects.create(
+            shift=shift,
+            account=account,
+            transaction_type='SUPPLIER_PAYMENT',
+            amount=amount,
+            description=f"دفعة نقدية لحساب المورد: {supplier.name} - الإيصال: {payment.id} {notes}",
+            created_by=request.user
+        )
+        messages.success(request, 'تم تسجيل الدفعة بنجاح وخصمها من الحساب')
+    except ImportError:
+        messages.error(request, 'تطبيق الحسابات غير متوفر')
+        
+    return redirect('supplier_profile', pk=supplier.id)

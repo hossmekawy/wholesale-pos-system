@@ -170,15 +170,18 @@
 </div>
 
 <script>
-    function updateStatus(id, status) {
-        let comment = '';
-        if (status === 'returned') {
+    function updateStatus(id, status, comment = '') {
+        if (status === 'returned' && !comment) {
             comment = prompt("الرجاء إدخال سبب الارتجاع:");
             if (comment === null) return; // Cancelled
         }
         
         fetch("{% url 'api_update_shipping_status' %}", {
             method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
             body: JSON.stringify({shipment_id: id, status: status, comment: comment}),
         }).then(res => res.json()).then(data => {
             if(data.status === 'success') location.reload();
@@ -189,6 +192,10 @@
     function updatePayment(orderId, amount, method) {
         fetch("{% url 'api_update_payment_info' %}", {
             method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
             body: JSON.stringify({order_id: orderId, received_amount: amount, payment_method: method}),
         }).then(res => res.json()).then(data => {
             if(data.status === 'success') location.reload();
@@ -199,9 +206,12 @@
     function addComment(id) {
         const comment = prompt("أدخل ملاحظة:");
         if (comment) {
-            // Re-use update status API just to add comment without changing status (or implement new API)
-            // For now, we can rely on status change or build a specific comment endpoint
-            alert("تم تسجيل الملاحظة (محاكاة)");
+            // Get current status from the select element in the table row
+            const row = event.target.closest('tr');
+            const statusSelect = row.querySelector('select');
+            const currentStatus = statusSelect.value;
+            
+            updateStatus(id, currentStatus, comment);
         }
     }
 

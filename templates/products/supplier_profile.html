@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-2xl">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800 tracking-tight">{{ title }}</h1>
+                    <p class="text-gray-500 text-sm mt-1">{{ supplier.contact_name }} | {{ supplier.phone }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="document.getElementById('addInvoiceModal').classList.remove('hidden')" class="px-4 py-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition flex items-center gap-2 shadow-sm font-semibold text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                فاتورة مشتريات
+            </button>
+            <button onclick="document.getElementById('addPaymentModal').classList.remove('hidden')" class="px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition flex items-center gap-2 shadow-sm font-semibold text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                صرف دفعة للمورد
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center relative overflow-hidden group">
+            <span class="text-gray-500 text-sm font-medium mb-2">إجمالي المشتريات</span>
+            <span class="text-3xl font-black text-gray-800">{{ supplier.total_purchases|floatformat:2 }} <span class="text-sm text-gray-400">ج.م</span></span>
+        </div>
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center relative overflow-hidden group">
+            <span class="text-gray-500 text-sm font-medium mb-2">إجمالي المدفوعات</span>
+            <span class="text-3xl font-black text-emerald-600">{{ supplier.total_payments|floatformat:2 }} <span class="text-sm text-emerald-400">ج.م</span></span>
+        </div>
+        <div class="bg-white p-6 rounded-2xl shadow-sm border {% if supplier.outstanding_balance > 0 %}border-rose-200 bg-rose-50{% else %}border-gray-100{% endif %} flex flex-col items-center justify-center relative overflow-hidden group">
+            <span class="{% if supplier.outstanding_balance > 0 %}text-rose-600{% else %}text-gray-500{% endif %} text-sm font-medium mb-2">الرصيد المتبقي (مديونية)</span>
+            <span class="text-3xl font-black {% if supplier.outstanding_balance > 0 %}text-rose-700{% else %}text-gray-800{% endif %}">{{ supplier.outstanding_balance|floatformat:2 }} <span class="text-sm {% if supplier.outstanding_balance > 0 %}text-rose-400{% else %}text-gray-400{% endif %}">ج.م</span></span>
+        </div>
+    </div>
+
+    <!-- Tables Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- Invoices List -->
+        <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="border-b border-gray-100 bg-gray-50 px-6 py-4 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-800">سجل فواتير المشتريات</h3>
+                <span class="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-1 rounded-lg">{{ invoices.count }}</span>
+            </div>
+            {% if invoices %}
+            <div class="divide-y divide-gray-100">
+                {% for inv in invoices %}
+                <div class="p-5 hover:bg-gray-50 transition-colors">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <span class="text-sm font-bold text-gray-800">فاتورة {{ inv.invoice_number|default:inv.id }}</span>
+                            <span class="text-xs text-gray-400 block mt-0.5">{{ inv.created_at|date:"Y-m-d H:i" }}</span>
+                        </div>
+                        <span class="text-lg font-black text-gray-800">{{ inv.net_amount|floatformat:2 }}</span>
+                    </div>
+                    {% if inv.paid_amount > 0 %}
+                    <div class="flex justify-between items-center text-xs mt-3">
+                        <span class="text-gray-500">مدفوع مقدم: <span class="font-bold text-emerald-600">{{ inv.paid_amount|floatformat:2 }}</span></span>
+                    </div>
+                    {% endif %}
+                    {% if inv.notes %}
+                    <p class="text-xs text-gray-500 mt-2 bg-gray-100 p-2 rounded-lg">{{ inv.notes }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="p-10 text-center text-gray-400">
+                <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <p>لا توجد فواتير مسجلة</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Payments List -->
+        <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="border-b border-gray-100 bg-gray-50 px-6 py-4 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-800">سجل الدفعات لصالح المورد</h3>
+                <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-1 rounded-lg">{{ payments.count }}</span>
+            </div>
+            {% if payments %}
+            <div class="divide-y divide-gray-100">
+                {% for pay in payments %}
+                <div class="p-5 hover:bg-gray-50 transition-colors">
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                            <div>
+                                <span class="text-sm font-bold text-gray-800">سند صرف</span>
+                                <span class="text-xs text-gray-400 block mt-0.5">{{ pay.date|date:"Y-m-d H:i" }}</span>
+                            </div>
+                        </div>
+                        <span class="text-lg font-black text-emerald-600">{{ pay.amount|floatformat:2 }}</span>
+                    </div>
+                    {% if pay.notes %}
+                    <p class="text-xs text-gray-500 mt-2 bg-gray-100 p-2 rounded-lg">{{ pay.notes }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="p-10 text-center text-gray-400">
+                <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <p>لا توجد دفعات مسجلة</p>
+            </div>
+            {% endif %}
+        </div>
+
+    </div>
+</div>
+
+<!-- Add Invoice Modal -->
+<div id="addInvoiceModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-8 border w-full max-w-lg shadow-2xl rounded-3xl bg-white">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-gray-800">إضافة فاتورة مشتريات</h3>
+            <button onclick="document.getElementById('addInvoiceModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-full p-2 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        <form action="{% url 'supplier_add_purchase' supplier.id %}" method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">رقم الفاتورة (إن وجد)</label>
+                <input type="text" name="invoice_number" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" placeholder="#INV-1234">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">الإجمالي <span class="text-red-500">*</span></label>
+                    <input type="number" step="0.01" name="total_amount" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">الخصم</label>
+                    <input type="number" step="0.01" name="discount" value="0" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">مدفوع نقداً من الفاتورة مباشرة</label>
+                <input type="number" step="0.01" name="paid_amount" value="0" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" help_text="هذا لن يخصم من الخزنة تلقائياً. تأكد من عمل سند صرف للمورد إذا كنت تدفع من الخزنة.">
+                <p class="text-xs text-gray-400 mt-1">ملاحظة: هذا المبلغ لن يُخصم من الخزنة. لخصم مبلغ من الخزنة، استخدم "صرف دفعة للمورد".</p>
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">ملاحظات / بيان الأصناف</label>
+                <textarea name="notes" rows="2" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"></textarea>
+            </div>
+            <button type="submit" class="w-full py-4 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all mt-4">
+                حفظ الفاتورة
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Add Payment Modal -->
+<div id="addPaymentModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-8 border w-full max-w-lg shadow-2xl rounded-3xl bg-white">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-gray-800">سند صرف למورد (تسديد دفعة)</h3>
+            <button onclick="document.getElementById('addPaymentModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-full p-2 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        <form action="{% url 'supplier_add_payment' supplier.id %}" method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">المبلغ المدفوع <span class="text-red-500">*</span></label>
+                <input type="number" step="0.01" name="amount" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-2xl font-black text-emerald-600 transition-all" value="{{ supplier.outstanding_balance|default:0|floatformat:0 }}">
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">دفع من حساب (درج / خزنة) <span class="text-red-500">*</span></label>
+                <select name="account_id" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all bg-white cursor-pointer">
+                    <option value="">-- اختر الحساب للخصم منه --</option>
+                    {% for acc in accounts %}
+                    <option value="{{ acc.id }}">{{ acc.name }} (الرصيد: {{ acc.balance }})</option>
+                    {% endfor %}
+                </select>
+                <p class="text-xs text-rose-500 mt-1">سيتم سحب هذا المبلغ من رصيد الحساب المختار مباشرة!</p>
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">ملاحظات والتفاصيل</label>
+                <textarea name="notes" rows="2" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" placeholder="مثال: دفعة تحت الحساب رقم الإيصال 123..."></textarea>
+            </div>
+            <button type="submit" class="w-full py-4 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all mt-4">
+                تأكيد الخصم والدفع
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

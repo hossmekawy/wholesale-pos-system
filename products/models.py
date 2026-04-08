@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Sum
+from django.contrib.auth.models import User
 
 class Category(models.Model):
     name = models.CharField(max_length=100, verbose_name="اسم القسم")
@@ -26,6 +27,59 @@ class Supplier(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def total_purchases(self):
+        from django.db.models import Sum
+        return self.invoices.aggregate(total=Sum('net_amount'))['total'] or 0.00
+
+    @property
+    def total_payments(self):
+        from django.db.models import Sum
+        payments = self.payments.aggregate(total=Sum('amount'))['total'] or 0.00
+        invoice_paid = self.invoices.aggregate(total=Sum('paid_amount'))['total'] or 0.00
+        return float(payments) + float(invoice_paid)
+        
+    @property
+    def outstanding_balance(self):
+        return float(self.total_purchases) - float(self.total_payments)
+
+class PurchaseInvoice(models.Model):
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='invoices', verbose_name="المورد")
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="المسؤول")
+    invoice_number = models.CharField(max_length=50, blank=True, verbose_name="رقم الفاتورة (الورقية)")
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name="إجمالي الفاتورة")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الخصم")
+    net_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name="الصافي")
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name="المدفوع من الفاتورة مباشرة")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الفاتورة")
+
+    class Meta:
+        verbose_name = "فاتورة مشتريات"
+        verbose_name_plural = "فواتير المشتريات"
+
+    def __str__(self):
+        return f"فاتورة شراء #{self.id} - {self.supplier.name}"
+
+    def save(self, *args, **kwargs):
+        self.net_amount = float(self.total_amount) - float(self.discount)
+        super().save(*args, **kwargs)
+
+class SupplierPayment(models.Model):
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='payments', verbose_name="المورد")
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="المسؤول")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="المبلغ")
+    payment_method = models.CharField(max_length=50, default='cash', verbose_name="طريقة الدفع")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات/رقم الإيصال")
+    date = models.DateTimeField(auto_now_add=True, verbose_name="التاريخ")
+    
+    class Meta:
+        verbose_name = "سند دفع لمورد"
+        verbose_name_plural = "سندات الموردين"
+
+    def __str__(self):
+        return f"سند دفع لـ {self.supplier.name} - {self.amount}"
 
 class Product(models.Model):
     UNIT_CHOICES = [

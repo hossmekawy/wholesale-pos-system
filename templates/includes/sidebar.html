@@ -1,236 +1,241 @@
-<!-- Added ID 'sidebar' and responsive classes -->
-<aside id="sidebar" class="fixed inset-y-0 right-0 z-50 w-64 h-screen px-5 py-8 overflow-y-auto transition-transform duration-300 transform translate-x-full bg-white border-l shadow-sm lg:translate-x-0 lg:static lg:inset-auto rtl:border-r rtl:border-l-0 border-gray-200">
-    <!-- Logo -->
-    <a href="{% url 'dashboard' %}" class="flex items-center gap-2 px-2 mb-8">
-        {% if sys_settings.logo_base64 %}
-            <div class="w-10 h-10 flex items-center justify-center">
-                <img src="{{ sys_settings.logo_base64 }}" alt="Logo" class="max-w-full max-h-full object-contain">
-            </div>
-        {% else %}
-            <div class="p-2 bg-teal-600 text-white rounded-lg shadow-md">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-            </div>
-        {% endif %}
-        <span class="text-lg font-bold text-gray-800 tracking-wide line-clamp-1">
-            {{ sys_settings.shop_name|default:"تكس تايل POS" }}
-        </span>
+<!-- Sidebar Sidebar -->
+<aside id="sidebar" class="fixed inset-y-0 right-0 z-50 w-64 h-screen px-4 py-8 overflow-y-auto transition-transform duration-300 transform translate-x-full bg-white border-l shadow-sm lg:translate-x-0 lg:static lg:inset-auto rtl:border-r rtl:border-l-0 border-gray-200 font-arabic">
+    
+    <!-- Logo & Brand -->
+    <a href="{% url 'dashboard' %}" class="flex items-center gap-4 px-2 mb-10 group">
+        <div class="w-12 h-12 flex items-center justify-center bg-gradient-to-br from-teal-500 to-teal-700 text-white rounded-2xl shadow-xl group-hover:rotate-6 transition-all duration-300">
+            {% if sys_settings.logo_base64 %}
+                <img src="{{ sys_settings.logo_base64 }}" alt="Logo" class="max-w-[80%] max-h-[80%] object-contain rounded-md">
+            {% else %}
+                <i class="fas fa-store text-xl"></i>
+            {% endif %}
+        </div>
+        <div class="flex flex-col">
+            <span class="text-xl font-black text-gray-900 tracking-tight leading-none mb-1">
+                {{ sys_settings.shop_name|default:"تكس تايل POS" }}
+            </span>
+            <span class="text-[10px] text-teal-600 font-bold uppercase tracking-widest opacity-80">نظام الإدارة المتكامل</span>
+        </div>
     </a>
 
-    <!-- Menu -->
+    <!-- Navigation Menu -->
     <div class="flex flex-col justify-between flex-1">
-        <nav class="space-y-1">
+        <nav class="space-y-2" id="sidebar-nav">
             
-            <!-- Dashboard (Top Priority) -->
-            <a href="{% url 'dashboard' %}" class="flex items-center px-3 py-2.5 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if request.resolver_match.url_name == 'dashboard' %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                </svg>
-                <span class="mx-2 text-sm">لوحة التحكم</span>
+            <!-- Dashboard -->
+            <a href="{% url 'dashboard' %}" class="flex items-center px-4 py-3 text-gray-700 transition-all rounded-xl hover:bg-teal-50 hover:text-teal-700 hover:shadow-sm {% if request.resolver_match.url_name == 'dashboard' %}bg-teal-50 text-teal-700 font-bold ring-1 ring-teal-100{% endif %}">
+                <i class="fas fa-th-large ml-3 w-5 text-center"></i>
+                <span class="text-sm">لوحة التحكم</span>
             </a>
 
-            <!-- ========================= POS LOGIC ========================= -->
-            
-            <!-- Desktop POS (Hidden on Mobile) -->
-            <a href="{% url 'pos_view' %}" class="hidden lg:flex items-center px-3 py-2.5 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'pos' in request.path and 'mobile' not in request.path %}bg-blue-50 text-blue-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-                <span class="mx-2 text-sm font-bold">نقطة البيع (PC)</span>
+            <!-- POS Section -->
+            <div class="pt-4 pb-2">
+                <p class="px-4 text-[10px] font-black text-teal-600 uppercase tracking-widest mb-2 opacity-60">نظام البيع</p>
+                <!-- Desktop POS -->
+                <a href="{% url 'pos_view' %}" class="hidden lg:flex items-center px-4 py-3.5 text-white rounded-2xl bg-gradient-to-r from-teal-600 to-teal-700 shadow-lg shadow-teal-100 transform active:scale-95 transition-all {% if '/sales/pos/' == request.path %}ring-4 ring-teal-100 font-black scale-[1.02]{% endif %}">
+                    <i class="fas fa-calculator ml-3 w-5 text-center text-teal-100"></i>
+                    <span class="text-sm">كاشير الكمبيوتر</span>
+                </a>
+                <!-- Mobile POS -->
+                <a href="{% url 'pos_mobile' %}" class="flex lg:hidden items-center px-4 py-3.5 text-white rounded-2xl bg-gradient-to-r from-teal-600 to-teal-700 shadow-lg shadow-teal-100 transform active:scale-95 transition-all {% if '/mobile/' in request.path %}ring-4 ring-teal-100 font-black scale-[1.02]{% endif %}">
+                    <i class="fas fa-mobile-alt ml-3 w-5 text-center text-teal-100"></i>
+                    <span class="text-sm">موبايل كاشير</span>
+                </a>
+            </div>
+
+            <!-- Financials Dash -->
+            <a href="{% url 'financial:dashboard' %}" class="flex items-center px-4 py-3 text-gray-700 transition-all rounded-xl hover:bg-teal-50 hover:text-teal-700 {% if 'financial' in request.path %}bg-teal-50 text-teal-700 font-bold ring-1 ring-teal-100{% endif %}">
+                <i class="fas fa-vault ml-3 w-5 text-center"></i>
+                <span class="text-sm">الخزنة والشيفتات</span>
             </a>
 
-            <!-- Mobile POS (Hidden on PC) -->
-            <a href="{% url 'pos_mobile' %}" class="flex lg:hidden items-center px-3 py-2.5 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'mobile' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-                <span class="mx-2 text-sm font-bold">موبايل كاشير</span>
-            </a>
-            
-            <!-- ============================================================= -->
+            <div class="space-y-1 pt-2">
+                <!-- Group: Sales Drodown -->
+                <div class="dropdown-container">
+                    <button type="button" class="dropdown-btn flex items-center justify-between w-full px-4 py-3 text-gray-700 font-medium transition-all rounded-xl hover:bg-gray-100 group">
+                        <div class="flex items-center">
+                            <i class="fas fa-chart-line ml-3 w-5 text-center text-gray-500 group-hover:text-teal-600 transition-colors"></i>
+                            <span class="text-sm">المبيعات والتشغيل</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-300 dropdown-arrow opacity-50"></i>
+                    </button>
+                    <div class="dropdown-content hidden px-2 mt-1 space-y-1 overflow-hidden transition-all duration-300 border-r-2 border-dashed border-gray-100 mr-4">
+                        <a href="{% url 'order_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/sales/orders/' == request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-file-invoice-dollar ml-3 w-4 text-center opacity-70 border-l border-gray-100 pl-2"></i> سجل الفواتير
+                        </a>
+                        <a href="{% url 'sold_items_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'sales/list' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-chart-pie ml-3 w-4 text-center opacity-70"></i> تقارير الأصناف
+                        </a>
+                        <a href="{% url 'refund_view' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/sales/refund/' == request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-reply-all ml-3 w-4 text-center opacity-70"></i> تسجيل مرتجع
+                        </a>
+                        <a href="{% url 'expense_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/sales/expenses/' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-receipt ml-3 w-4 text-center opacity-70"></i> المصروفات
+                        </a>
+                        <a href="{% url 'financial_statement' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'finance-statement' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-wallet ml-3 w-4 text-center opacity-70"></i> كشف الحساب
+                        </a>
+                        <a href="{% url 'factory_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'factory' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-industry ml-3 w-4 text-center opacity-70"></i> إدارة المصنع
+                        </a>
+                    </div>
+                </div>
 
-            <!-- New Financial Section -->
-            <p class="px-3 mt-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">نظام الخزنة (جديد)</p>
-            
-            <a href="{% url 'financial:dashboard' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'financial' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span class="mx-2 text-sm">لوحة المالية والشيفتات</span>
-            </a>
+                <!-- Group: Shipping Drodown -->
+                <div class="dropdown-container">
+                    <button type="button" class="dropdown-btn flex items-center justify-between w-full px-4 py-3 text-gray-700 font-medium transition-all rounded-xl hover:bg-gray-100 group">
+                        <div class="flex items-center">
+                            <i class="fas fa-truck-fast ml-3 w-5 text-center text-gray-500 group-hover:text-teal-600 transition-colors"></i>
+                            <span class="text-sm">الشحن والأونلاين</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-300 dropdown-arrow opacity-50"></i>
+                    </button>
+                    <div class="dropdown-content hidden px-2 mt-1 space-y-1 overflow-hidden transition-all duration-300 border-r-2 border-dashed border-gray-100 mr-4">
+                        <a href="{% url 'shipping_dashboard' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/shipping/' == request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-box-open ml-3 w-4 text-center opacity-70"></i> متابعة الشحن
+                        </a>
+                        <a href="{% url 'company_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/shipping/companies/' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-shipping-fast ml-3 w-4 text-center opacity-70"></i> شركات الشحن
+                        </a>
+                    </div>
+                </div>
 
-            <!-- قسم المبيعات والتشغيل -->
-            <p class="px-3 mt-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">المبيعات والتشغيل</p>
+                <!-- Group: Inventory Drodown -->
+                <div class="dropdown-container">
+                    <button type="button" class="dropdown-btn flex items-center justify-between w-full px-4 py-3 text-gray-700 font-medium transition-all rounded-xl hover:bg-gray-100 group">
+                        <div class="flex items-center">
+                            <i class="fas fa-boxes-stacked ml-3 w-5 text-center text-gray-500 group-hover:text-teal-600 transition-colors"></i>
+                            <span class="text-sm">المخزن والمنتجات</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-300 dropdown-arrow opacity-50"></i>
+                    </button>
+                    <div class="dropdown-content hidden px-2 mt-1 space-y-1 overflow-hidden transition-all duration-300 border-r-2 border-dashed border-gray-100 mr-4">
+                        <a href="{% url 'product_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/products/' == request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-barcode ml-3 w-4 text-center opacity-70"></i> قائمة المنتجات
+                        </a>
+                        <a href="{% url 'warehouse_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if '/products/warehouses/' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-warehouse ml-3 w-4 text-center opacity-70"></i> إدارة المخازن
+                        </a>
+                        <a href="{% url 'stock_transfer' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'transfer' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-exchange-alt ml-3 w-4 text-center opacity-70"></i> تحويل مخزون
+                        </a>
+                        <a href="{% url 'bulk_audit' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'audit' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-clipboard-check ml-3 w-4 text-center opacity-70"></i> جرد المخزون
+                        </a>
+                        <a href="{% url 'bulk_product_add' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'bulk-add' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-plus-circle ml-3 w-4 text-center opacity-70"></i> إضافة (Bulk)
+                        </a>
+                        <a href="{% url 'category_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'categories' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-tags ml-3 w-4 text-center opacity-70"></i> الأقسام
+                        </a>
+                        <a href="{% url 'transaction_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'transactions' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-history ml-3 w-4 text-center opacity-70"></i> حركات المخزن
+                        </a>
+                        <a href="{% url 'supplier_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'supplier' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-truck-field ml-3 w-4 text-center opacity-70"></i> الموردين
+                        </a>
+                    </div>
+                </div>
 
-            <!-- Sold Items Report -->
-            <a href="{% url 'sold_items_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'sales/list' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-                <span class="mx-2 text-sm">تقرير المبيعات</span>
-            </a>
+                <!-- CRM Link -->
+                <a href="{% url 'customer_list' %}" class="flex items-center px-4 py-3 text-gray-700 transition-all rounded-xl hover:bg-teal-50 hover:text-teal-700 {% if 'crm/customers' in request.path %}bg-teal-50 text-teal-700 font-bold ring-1 ring-teal-100{% endif %}">
+                    <i class="fas fa-users ml-3 w-5 text-center"></i>
+                    <span class="text-sm">العملاء (CRM)</span>
+                </a>
 
-            <!-- Refund (NEW) -->
-            <a href="{% url 'refund_view' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'refund' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
-                <span class="mx-2 text-sm">تسجيل مرتجع</span>
-            </a>
-
-            <!-- Expenses (NEW) -->
-            <a href="{% url 'expense_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'expenses' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-                <span class="mx-2 text-sm">المصروفات</span>
-            </a>
-
-            <!-- Financial Statement (NEW) -->
-            <a href="{% url 'financial_statement' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'finance' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                <span class="mx-2 text-sm">كشف الحساب</span>
-            </a>
-
-            <!-- Orders History -->
-            <a href="{% url 'order_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'orders' in request.path and 'factory' not in request.path and 'sales' not in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span class="mx-2 text-sm">سجل الفواتير</span>
-            </a>
-
-            <!-- Factory Orders -->
-            <a href="{% url 'factory_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'factory' in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                </svg>
-                <span class="mx-2 text-sm">إدارة المصنع</span>
-            </a>
-            
-            <!-- قسم الشحن والأونلاين (New) -->
-            <p class="px-3 mt-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">الشحن والأونلاين</p>
-
-            <!-- Shipping Dashboard -->
-            <a href="{% url 'shipping_dashboard' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'shipping' in request.path and 'companies' not in request.path %}bg-teal-50 text-teal-700 font-semibold{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-                </svg>
-                <span class="mx-2 text-sm">متابعة الشحن</span>
-            </a>
-
-            <!-- Shipping Companies -->
-            <a href="{% url 'company_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'companies' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-                <span class="mx-2 text-sm">شركات الشحن</span>
-            </a>
-
-            <!-- قسم المخزن والمنتجات -->
-            <p class="px-3 mt-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">المخزن والمنتجات</p>
-
-            <!-- Warehouses (NEW) -->
-            <a href="{% url 'warehouse_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'warehouses' in request.path and 'transfer' not in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
-                <i class="fa-solid fa-warehouse w-5 h-5"></i>
-                <span class="mx-2 text-sm">إدارة المخازن</span>
-            </a>
-
-            <!-- Stock Transfer (NEW) -->
-            <a href="{% url 'stock_transfer' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'transfer' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
-                <i class="fa-solid fa-right-left w-5 h-5"></i>
-                <span class="mx-2 text-sm">تحويل مخزون</span>
-            </a>
-
-            <!-- Bulk Audit (NEW) -->
-            <a href="{% url 'bulk_audit' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'audit' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
-                <i class="fa-solid fa-clipboard-check w-5 h-5"></i>
-                <span class="mx-2 text-sm">جرد المخزون</span>
-            </a>
-
-            <!-- Products -->
-            <a href="{% url 'product_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'product' in request.path and 'audit' not in request.path and 'bulk-add' not in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-                <span class="mx-2 text-sm">المنتجات</span>
-            </a>
-
-            <!-- Bulk Product Add (NEW) -->
-            <a href="{% url 'bulk_product_add' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'bulk-add' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
-                <i class="fas fa-boxes w-5 h-5"></i>
-                <span class="mx-2 text-sm">إضافة مجمعة (Bulk)</span>
-            </a>
-
-            <!-- Categories -->
-            <a href="{% url 'category_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'categories' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
-                <span class="mx-2 text-sm">الأقسام</span>
-            </a>
-
-             <!-- Transactions -->
-             <a href="{% url 'transaction_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'transactions' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-                <span class="mx-2 text-sm">حركات المخزن</span>
-            </a>
-
-            <!-- Suppliers -->
-            <a href="{% url 'supplier_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'supplier' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <span class="mx-2 text-sm">الموردين</span>
-            </a>
-
-            <!-- قسم العلاقات (CRM) -->
-            <p class="px-3 mt-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">العلاقات (CRM)</p>
-
-            <!-- CRM -->
-            <a href="{% url 'customer_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'crm' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                <span class="mx-2 text-sm">العملاء</span>
-            </a>
-
-            <!-- قسم الإدارة والنظام -->
-            <p class="px-3 mt-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">الإدارة والنظام</p>
-            
-            <!-- Camera View -->
-            {% if request.user.is_superuser %}
-            <a href="{% url 'camera_dashboard' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'camera' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                <span class="mx-2 text-sm">مراقبة الكاميرات</span>
-            </a>
-            {% endif %}
-
-            <!-- User Management -->
-            <a href="{% url 'user_list' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'users' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span class="mx-2 text-sm">المستخدمين</span>
-            </a>
-
-            <!-- Settings -->
-            <a href="{% url 'settings_view' %}" class="flex items-center px-3 py-2 text-gray-600 transition-colors duration-300 transform rounded-lg hover:bg-gray-100 hover:text-gray-900 {% if 'settings' in request.path %}bg-teal-50 text-teal-700{% endif %}">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span class="mx-2 text-sm">الإعدادات</span>
-            </a>
-
+                <!-- Group: Admin Drodown -->
+                <div class="dropdown-container">
+                    <button type="button" class="dropdown-btn flex items-center justify-between w-full px-4 py-3 text-gray-700 font-medium transition-all rounded-xl hover:bg-gray-100 group">
+                        <div class="flex items-center">
+                            <i class="fas fa-user-shield ml-3 w-5 text-center text-gray-500 group-hover:text-teal-600 transition-colors"></i>
+                            <span class="text-sm">الإدارة والنظام</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-300 dropdown-arrow opacity-50"></i>
+                    </button>
+                    <div class="dropdown-content hidden px-2 mt-1 space-y-1 overflow-hidden transition-all duration-300 border-r-2 border-dashed border-gray-100 mr-4">
+                        {% if request.user.is_superuser %}
+                        <a href="{% url 'camera_dashboard' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'camera' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-video ml-3 w-4 text-center opacity-70"></i> الكاميرات
+                        </a>
+                        {% endif %}
+                        <a href="{% url 'user_list' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'users' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-users-gear ml-3 w-4 text-center opacity-70"></i> المستخدمين
+                        </a>
+                        <a href="{% url 'settings_view' %}" class="flex items-center px-4 py-2.5 text-[13px] text-gray-600 rounded-lg hover:bg-teal-50 hover:text-teal-700 transition-all {% if 'settings' in request.path %}bg-teal-50 text-teal-700 font-bold{% endif %}">
+                            <i class="fas fa-sliders ml-3 w-4 text-center opacity-70"></i> الإعدادات
+                        </a>
+                    </div>
+                </div>
+            </div>
         </nav>
 
-        <!-- Logout -->
-        <div class="mt-6 border-t border-gray-100 pt-4">
-            <a href="{% url 'logout' %}" class="flex items-center px-3 py-2 text-red-600 transition-colors duration-300 transform rounded-lg hover:bg-red-50 hover:text-red-700">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <!-- Profile & Logout -->
+        <div class="mt-auto pt-6">
+            <div class="p-3 bg-gray-50 rounded-xl mb-4 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-teal-600 flex items-center justify-center text-white font-bold">
+                    {{ request.user.first_name|first|default:request.user.username|first|upper }}
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-gray-800">{{ request.user.first_name|default:request.user.username }}</p>
+                    <p class="text-[10px] text-gray-500 uppercase">{{ request.user.groups.first.name|default:"موظف" }}</p>
+                </div>
+            </div>
+            <a href="{% url 'logout' %}" class="flex items-center px-3 py-2.5 text-red-600 transition-all rounded-lg hover:bg-red-50 group">
+                <svg class="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                 </svg>
-                <span class="mx-2 text-sm font-medium">تسجيل خروج</span>
+                <span class="text-sm font-bold">تسجيل خروج</span>
             </a>
         </div>
     </div>
 </aside>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const containers = document.querySelectorAll('.dropdown-container');
+        
+        containers.forEach(container => {
+            const btn = container.querySelector('.dropdown-btn');
+            const content = container.querySelector('.dropdown-content');
+            const arrow = container.querySelector('.dropdown-arrow');
+            
+            // Auto-open if a child is active
+            const hasActiveChild = content.querySelector('.bg-teal-50');
+            if (hasActiveChild) {
+                content.classList.remove('hidden');
+                arrow.classList.add('rotate-180');
+                btn.classList.add('bg-gray-50', 'text-teal-700');
+            }
+
+            btn.addEventListener('click', () => {
+                const isHidden = content.classList.contains('hidden');
+                
+                // Close all others (Optionally)
+                // containers.forEach(other => {
+                //    if(other !== container) {
+                //        other.querySelector('.dropdown-content').classList.add('hidden');
+                //        other.querySelector('.dropdown-arrow').classList.remove('rotate-180');
+                //    }
+                // });
+
+                if (isHidden) {
+                    content.classList.remove('hidden');
+                    arrow.classList.add('rotate-180');
+                } else {
+                    content.classList.add('hidden');
+                    arrow.classList.remove('rotate-180');
+                }
+            });
+        });
+    });
+</script>
+
+<style>
+    @font-face {
+        font-family: 'ArabicFont';
+        src: url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+    }
+    .font-arabic {
+        font-family: 'Cairo', sans-serif;
+    }
+</style>

@@ -19,7 +19,7 @@ SECRET_KEY = 'django-insecure-u-x7zybg@-fsb9n#o)xi!zc9tmp!=*4zox7&)j6&x+@x6%@^c_
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['167.86.71.246', 'mekawyerp.shop', 'www.mekawyerp.shop', 'localhost', '127.0.0.1']
 
 
 # Application definition
