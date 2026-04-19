@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Sum
+from decimal import Decimal
 from django.contrib.auth.models import User
 
 class Category(models.Model):
@@ -31,18 +32,18 @@ class Supplier(models.Model):
     @property
     def total_purchases(self):
         from django.db.models import Sum
-        return self.invoices.aggregate(total=Sum('net_amount'))['total'] or 0.00
+        return self.invoices.aggregate(total=Sum('net_amount'))['total'] or Decimal('0.00')
 
     @property
     def total_payments(self):
         from django.db.models import Sum
-        payments = self.payments.aggregate(total=Sum('amount'))['total'] or 0.00
-        invoice_paid = self.invoices.aggregate(total=Sum('paid_amount'))['total'] or 0.00
-        return float(payments) + float(invoice_paid)
+        payments = self.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        invoice_paid = self.invoices.aggregate(total=Sum('paid_amount'))['total'] or Decimal('0.00')
+        return payments + invoice_paid
         
     @property
     def outstanding_balance(self):
-        return float(self.total_purchases) - float(self.total_payments)
+        return self.total_purchases - self.total_payments
 
 class PurchaseInvoice(models.Model):
     supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='invoices', verbose_name="المورد")
@@ -63,7 +64,7 @@ class PurchaseInvoice(models.Model):
         return f"فاتورة شراء #{self.id} - {self.supplier.name}"
 
     def save(self, *args, **kwargs):
-        self.net_amount = float(self.total_amount) - float(self.discount)
+        self.net_amount = self.total_amount - self.discount
         super().save(*args, **kwargs)
 
 class SupplierPayment(models.Model):
@@ -204,3 +205,29 @@ class StockTransaction(models.Model):
 
     def __str__(self):
         return f"{self.get_transaction_type_display()} - {self.product.name} ({self.quantity})"
+class ProductCosting(models.Model):
+    COSTING_MODES = [
+        ('RETAIL', 'شراء (قطاعي)'),
+        ('MANUFACTURE', 'تصنيع (إنتاج)'),
+    ]
+
+    name = models.CharField(max_length=200, verbose_name="اسم المنتج (في الحساب)")
+    linked_product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name='costings', verbose_name="المنتج المرتبط")
+    mode = models.CharField(max_length=20, choices=COSTING_MODES, verbose_name="نوع الحساب")
+    
+    total_cost = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="إجمالي التكلفة")
+    selling_price = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="سعر البيع المقترح")
+    
+    # Store complete configuration as JSON (materials, labor, etc)
+    config_json = models.JSONField(verbose_name="بيانات الحساب التفصيلية")
+    
+    notes = models.TextField(blank=True, verbose_name="ملاحظات")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الحساب")
+
+    class Meta:
+        verbose_name = "حسبة تكاليف"
+        verbose_name_plural = "سجل حساب التكاليف"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} - {self.total_cost} ({self.created_at.strftime('%Y-%m-%d')})"

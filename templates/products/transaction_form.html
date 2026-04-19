@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load l10n %}
 
 {% block title %}
     {% if form.instance.pk %}تعديل حركة{% else %}حركة مخزنية جديدة{% endif %}
@@ -40,6 +41,17 @@
             </div>
         </div>
         {% endif %}
+
+{% load widget_tweaks %}
+
+        <!-- 0. Warehouse Selection -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative">
+            <label class="block text-sm font-bold text-gray-700 mb-2">المخزن <span class="text-red-500">*</span></label>
+            {% render_field form.warehouse class="block w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-gray-50 focus:bg-white transition-shadow" %}
+            {% if form.warehouse.errors %}
+                <p class="text-red-500 text-xs mt-1">{{ form.warehouse.errors.0 }}</p>
+            {% endif %}
+        </div>
 
         <!-- 1. Product Selection (Searchable) -->
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 relative">
@@ -169,31 +181,6 @@
             {% endif %}
         </div>
 
-        <!-- 3.5 Price & Discount (Added to fix Required Field Error) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Unit Price -->
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                <label class="block text-sm font-bold text-gray-700 mb-2">سعر الوحدة</label>
-                <input type="number" name="unit_price" id="id_unit_price" step="0.01" 
-                       value="{{ form.unit_price.value|default:'0' }}"
-                       class="block w-full text-center text-xl font-bold p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                 {% if form.unit_price.errors %}
-                    <p class="text-red-500 text-xs mt-1">{{ form.unit_price.errors.0 }}</p>
-                {% endif %}
-            </div>
-
-            <!-- Discount -->
-            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                <label class="block text-sm font-bold text-gray-700 mb-2">الخصم</label>
-                <input type="number" name="discount" id="id_discount" step="0.01" 
-                       value="{{ form.discount.value|default:'0' }}"
-                       class="block w-full text-center text-xl font-bold p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                 {% if form.discount.errors %}
-                    <p class="text-red-500 text-xs mt-1">{{ form.discount.errors.0 }}</p>
-                {% endif %}
-            </div>
-        </div>
-
         <!-- 4. Notes -->
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
             <label class="block text-sm font-bold text-gray-700 mb-2">ملاحظات</label>
@@ -209,8 +196,9 @@
         </button>
 
     </form>
-</div>
+{% endblock %}
 
+{% block extra_scripts %}
 <!-- JavaScript Logic -->
 <script>
     // 1. Prepare Product Data (Uses the 'products_data' context variable from views.py)
@@ -220,8 +208,8 @@
             id: "{{ product.id }}",
             name: "{{ product.name|escapejs }}",
             sku: "{{ product.sku|escapejs }}",
-            // stringformat:f ensures 10.00 does not break JS syntax
-            stock: {{ product.stock_quantity|default:0|stringformat:"f" }}, 
+            // unlocalize ensures dot as decimal separator regardless of locale (Arabic comma bug)
+            stock: {{ product.stock_quantity|default:0|unlocalize }}, 
             display: "{{ product.name|escapejs }} ({{ product.sku|escapejs }})"
         },
         {% endfor %}
@@ -237,6 +225,8 @@
     const selectedCard = document.getElementById('selectedProductCard');
     const typeSelect = document.getElementById('id_transaction_type');
     const qtyInput = document.getElementById('id_quantity');
+    const warehouseSelect = document.getElementById('id_warehouse'); // NEW
+    let warehouseStockMap = {}; // NEW
 
     // Initialize
     document.addEventListener('DOMContentLoaded', () => {
@@ -248,6 +238,32 @@
         if(initialProdId) {
             const prod = productsDB.find(p => p.id === initialProdId);
             if(prod) selectProduct(prod);
+        }
+
+        // Warehouse change triggers stock fetch
+        warehouseSelect.addEventListener('change', async (e) => {
+            const whId = e.target.value;
+            if (!whId) {
+                warehouseStockMap = {};
+                updateProductStocksGlobal();
+                return;
+            }
+            try {
+                const urlTemplate = "{% url 'get_warehouse_stocks_ajax' 0 %}".replace('0', whId);
+                const res = await fetch(urlTemplate);
+                const data = await res.json();
+                if (data.success) {
+                    warehouseStockMap = data.stocks;
+                    updateProductStocksGlobal();
+                }
+            } catch (err) {
+                console.error('Error fetching warehouse stocks:', err);
+            }
+        });
+
+        // Trigger warehouse fetch if already selected
+        if (warehouseSelect.value) {
+            warehouseSelect.dispatchEvent(new Event('change'));
         }
 
         // Setup Search
@@ -280,6 +296,29 @@
         qtyInput.addEventListener('input', updateCalculation);
     });
 
+    function updateProductStocksGlobal() {
+        productsDB.forEach(p => {
+            if (warehouseSelect.value) {
+                // Safely update stocks from current warehouse map
+                p.stock = warehouseStockMap[p.id] !== undefined ? warehouseStockMap[p.id] : 0;
+            }
+        });
+
+        if (selectedProduct) {
+            // Update selected product stock based on selected warehouse
+            if (warehouseSelect.value) {
+                selectedProduct.stock = (warehouseStockMap[selectedProduct.id] !== undefined) ? warehouseStockMap[selectedProduct.id] : 0;
+            }
+            document.getElementById('currentStockDisplay').textContent = selectedProduct.stock;
+            updateCalculation();
+        }
+
+        // Re-render search results if open
+        if (!searchResults.classList.contains('hidden') && searchInput.value) {
+            searchInput.dispatchEvent(new Event('input'));
+        }
+    }
+
     function renderResults(matches) {
         searchResults.innerHTML = '';
         if(matches.length === 0) {
@@ -303,7 +342,7 @@
     }
 
     function selectProduct(product) {
-        selectedProduct = product;
+        selectedProduct = {...product}; // Clone to avoid direct mutation of DB list
         productSelect.value = product.id;
         searchInput.value = ''; // Clear search
         
@@ -351,39 +390,39 @@
 
         calcDiv.classList.remove('opacity-50');
         
-        const current = parseFloat(selectedProduct.stock);
+        const current = parseFloat(selectedProduct.stock) || 0;
         document.getElementById('calcCurrent').textContent = current;
         document.getElementById('calcInput').textContent = qty;
 
         let total = current;
-        let operator = '';
         let colorClass = 'text-gray-800';
+        let opText = '';
 
         if(currentType === 'IN' || currentType === 'RET') {
             total = current + qty;
-            operator = '+';
+            opText = '+';
             colorClass = 'text-green-600';
             document.getElementById('calcOperator').className = 'text-green-500 font-bold text-xl';
         } else {
             total = current - qty;
-            operator = '-';
+            opText = '-';
             colorClass = 'text-red-600';
             document.getElementById('calcOperator').className = 'text-red-500 font-bold text-xl';
         }
 
-        document.getElementById('calcOperator').textContent = operator;
+        document.getElementById('calcOperator').textContent = opText;
         
         const totalEl = document.getElementById('calcTotal');
-        // Fix float precision issues (e.g. 10.2 + 0.1 = 10.30000001)
+        // Fix float precision issues (e.g. 10.2 + 0.1)
         const finalTotal = parseFloat(total.toFixed(2));
         
         totalEl.textContent = finalTotal;
-        totalEl.className = `block text-xl font-bold ${colorClass}`;
+        totalEl.className = `font-black text-2xl ${colorClass}`;
 
         if(finalTotal < 0) {
-            totalEl.classList.add('bg-red-100', 'px-2', 'rounded'); 
+            totalEl.classList.add('bg-red-50', 'px-2', 'rounded-lg'); 
         } else {
-            totalEl.classList.remove('bg-red-100', 'px-2', 'rounded');
+            totalEl.classList.remove('bg-red-50', 'px-2', 'rounded-lg');
         }
     }
 </script>

@@ -18,9 +18,19 @@ class SystemSettingForm(forms.ModelForm):
         widget=forms.Select(attrs={'class': TAILWIND_SELECT})
     )
 
+    recipient_1 = forms.EmailField(required=False, label="بريد المستلم 1", widget=forms.EmailInput(attrs={'class': TAILWIND_INPUT}))
+    recipient_2 = forms.EmailField(required=False, label="بريد المستلم 2", widget=forms.EmailInput(attrs={'class': TAILWIND_INPUT}))
+    recipient_3 = forms.EmailField(required=False, label="بريد المستلم 3", widget=forms.EmailInput(attrs={'class': TAILWIND_INPUT}))
+    recipient_4 = forms.EmailField(required=False, label="بريد المستلم 4", widget=forms.EmailInput(attrs={'class': TAILWIND_INPUT}))
+    recipient_5 = forms.EmailField(required=False, label="بريد المستلم 5", widget=forms.EmailInput(attrs={'class': TAILWIND_INPUT}))
+
     class Meta:
         model = SystemSetting
-        fields = ['shop_name', 'address', 'phone', 'return_policy', 'thank_you_text', 'show_qr', 'qr_link', 'printer_name']
+        fields = [
+            'shop_name', 'address', 'phone', 'return_policy', 'thank_you_text',
+            'show_qr', 'qr_link', 'printer_name', 'notification_sound',
+            'gmail_sender_email', 'gmail_app_password', 'email_recipients'
+        ]
         widgets = {
             'shop_name': forms.TextInput(attrs={'class': TAILWIND_INPUT}),
             'address': forms.Textarea(attrs={'class': TAILWIND_INPUT, 'rows': 2}),
@@ -29,6 +39,10 @@ class SystemSettingForm(forms.ModelForm):
             'thank_you_text': forms.TextInput(attrs={'class': TAILWIND_INPUT}),
             'show_qr': forms.CheckboxInput(attrs={'class': TAILWIND_CHECKBOX}),
             'qr_link': forms.TextInput(attrs={'class': TAILWIND_INPUT, 'placeholder': 'أدخل الرابط هنا (مثال: صفحة الفيسبوك)'}),
+            'notification_sound': forms.FileInput(attrs={'class': 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100', 'accept': 'audio/mpeg,audio/wav'}),
+            'gmail_sender_email': forms.EmailInput(attrs={'class': TAILWIND_INPUT, 'placeholder': 'example@gmail.com'}),
+            'gmail_app_password': forms.PasswordInput(attrs={'class': TAILWIND_INPUT, 'placeholder': 'xxxx xxxx xxxx xxxx', 'autocomplete': 'new-password'}, render_value=True),
+            'email_recipients': forms.HiddenInput(),
         }
 
     def __init__(self, *args, **kwargs):
@@ -46,3 +60,9 @@ class SystemSettingForm(forms.ModelForm):
         # IMPORTANT: Set initial value if instance has one
         if self.instance and self.instance.printer_name:
              self.fields['printer_name'].initial = self.instance.printer_name
+
+        recipients = []
+        if self.instance and self.instance.email_recipients:
+            recipients = [r.strip() for r in self.instance.email_recipients.split(',') if r.strip()]
+        for i in range(1, 6):
+            self.fields[f'recipient_{i}'].initial = recipients[i - 1] if len(recipients) >= i else ''

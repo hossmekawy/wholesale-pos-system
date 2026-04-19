@@ -1,67 +1,107 @@
 {% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
 
 {% block content %}
-<div class="flex justify-between items-center mb-6">
-    <h2 class="text-xl font-semibold text-gray-800">إدارة المستخدمين</h2>
-    <a href="{% url 'user_create' %}" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition shadow-sm">
-        + إضافة مستخدم جديد
-    </a>
-</div>
+<div class="space-y-6 animate-fade-in-up">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                <span class="bg-indigo-100 text-indigo-600 p-2 rounded-lg"><i class="fas fa-users-cog"></i></span>
+                {{ title }}
+            </h2>
+            <p class="text-gray-500 mt-1 text-sm">إدارة كافة حسابات المنظومة وصلاحياتهم، وسجلات الدخول والمتابعة.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'role_list' %}" class="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition font-bold flex items-center gap-2 shadow-sm">
+                <i class="fas fa-shield-alt text-indigo-500"></i> إدارة الأدوار والصلاحيات
+            </a>
+            <a href="{% url 'user_create' %}" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition font-bold shadow-lg shadow-indigo-200 flex items-center gap-2">
+                <i class="fas fa-user-plus"></i> مستخدم جديد
+            </a>
+        </div>
+    </div>
 
-<div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
-    <div class="overflow-x-auto">
-        <table class="w-full text-right">
-            <thead class="bg-gray-50 text-gray-600 font-medium border-b">
-                <tr>
-                    <th class="py-3 px-6">اسم المستخدم</th>
-                    <th class="py-3 px-6">الاسم الكامل</th>
-                    <th class="py-3 px-6">البريد الإلكتروني</th>
-                    <th class="py-3 px-6">الصلاحية</th>
-                    <th class="py-3 px-6 text-center">إجراءات</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-                {% for user in users %}
-                <tr class="hover:bg-gray-50 transition">
-                    <td class="py-3 px-6 font-medium text-gray-800">
-                        {{ user.username }}
-                    </td>
-                    <td class="py-3 px-6 text-gray-700">
-                        {{ user.get_full_name|default:"-" }}
-                    </td>
-                    <td class="py-3 px-6 text-gray-500 font-mono text-sm">
-                        {{ user.email|default:"-" }}
-                    </td>
-                    <td class="py-3 px-6">
-                        {% if user.is_superuser %}
-                            <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs font-bold">مدير نظام (Superuser)</span>
-                        {% elif user.groups.first.name == 'Managers' %}
-                            <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-bold">مدير</span>
+    <!-- Filters -->
+    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+        <form method="get" class="flex gap-4 items-end">
+            <div class="w-1/3">
+                <label class="block text-xs font-bold text-gray-500 mb-1">تصفية حسب الدور (Role)</label>
+                <select name="role" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:border-indigo-500 outline-none text-sm">
+                    <option value="">جميع الأدوار</option>
+                    {% for r in roles %}
+                    <option value="{{ r.id }}" {% if request.GET.role == r.id|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="px-4 py-2 bg-gray-800 text-white rounded-xl font-bold hover:bg-gray-900 transition text-sm">تصفية</button>
+            <a href="{% url 'user_list' %}" class="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl font-bold hover:bg-gray-200 transition text-sm">إلغاء</a>
+        </form>
+    </div>
+
+    <!-- Users Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for u in users %}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow group relative">
+            
+            {% if not u.profile.onboarding_completed %}
+            <div class="absolute top-0 right-0 m-4 w-3 h-3 bg-red-400 rounded-full animate-pulse object-top" title="ملف غير مكتمل"></div>
+            {% endif %}
+
+            <div class="p-6">
+                <div class="flex items-center gap-4 mb-4">
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center text-indigo-600 border-2 border-white shadow-sm overflow-hidden">
+                        {% if u.profile.profile_photo %}
+                            <img src="{{ u.profile.profile_photo.url }}" class="w-full h-full object-cover">
                         {% else %}
-                            <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-bold">موظف</span>
+                            <i class="fas fa-user text-2xl"></i>
                         {% endif %}
-                    </td>
-                    <td class="py-3 px-6 text-center">
-                        <div class="flex item-center justify-center gap-2">
-                            {% if not user.is_superuser %}
-                            <a href="{% url 'user_delete' user.pk %}" onclick="return confirm('هل أنت متأكد من حذف هذا المستخدم؟');" class="text-red-500 hover:text-red-700 bg-red-50 p-1 rounded" title="حذف">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                            </a>
-                            {% else %}
-                            <span class="text-gray-300 cursor-not-allowed p-1">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                            </span>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800">{{ u.get_full_name|default:u.username }}</h3>
+                        <p class="text-sm text-gray-500 dir-ltr">{{ u.email|default:"لا يوجد بريد" }}</p>
+                    </div>
+                </div>
+
+                <div class="space-y-3 mb-6">
+                    <div class="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500"><i class="fas fa-id-badge ml-1"></i> اسم الدخول</span>
+                        <span class="font-bold text-gray-700">{{ u.username }}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500"><i class="fas fa-sitemap ml-1"></i> القسم/المنصب</span>
+                        <span class="font-bold text-gray-700">{{ u.profile.department|default:"-" }} / {{ u.profile.job_title|default:"-" }}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500"><i class="fas fa-network-wired ml-1"></i> آخر IP</span>
+                        <span class="font-bold text-gray-700 font-mono">{{ u.profile.last_known_ip|default:"-" }}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500"><i class="fas fa-shield-alt ml-1"></i> الأدوار (Roles)</span>
+                        <div class="flex gap-1 flex-wrap justify-end">
+                            {% if u.is_superuser %}
+                            <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs font-bold">مدير نظام</span>
                             {% endif %}
+                            {% for role in u.profile.roles.all %}
+                            <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded text-xs">{{ role.name }}</span>
+                            {% empty %}
+                                {% if not u.is_superuser %}<span class="text-gray-400 text-xs">لا يوجد دور</span>{% endif %}
+                            {% endfor %}
                         </div>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="5" class="py-8 text-center text-gray-500">لا يوجد مستخدمين إضافيين.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <a href="{% url 'user_detail' u.pk %}" class="flex-1 bg-gray-50 text-gray-700 hover:bg-gray-100 text-center py-2 rounded-xl font-bold transition text-sm">
+                        عرض التفاصيل
+                    </a>
+                    <a href="{% url 'user_edit' u.pk %}" class="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center hover:bg-indigo-600 hover:text-white transition">
+                        <i class="fas fa-pen"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
     </div>
 </div>
 {% endblock %}

@@ -57,7 +57,32 @@
             <h2 class="text-2xl font-bold text-gray-800">تفاصيل المنتج</h2>
         </div>
 
-        <div class="flex gap-3">
+        <div class="flex gap-2 flex-wrap">
+            <!-- Download Report Dropdown -->
+            <div class="relative" id="report-dropdown">
+                <button onclick="document.getElementById('report-menu').classList.toggle('hidden')" type="button"
+                    class="flex items-center px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition shadow-sm">
+                    <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    تقرير المنتج
+                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <div id="report-menu" class="hidden absolute left-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50 overflow-hidden">
+                    <a href="{% url 'product_report_pdf' product.pk %}"
+                        target="_blank"
+                        class="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition">
+                        <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 20 20"><path d="M4 18h12a2 2 0 002-2V6l-4-4H4a2 2 0 00-2 2v12a2 2 0 002 2zm1-6h2v3H5v-3zm4 0h2v3H9v-3zm4 0h2v3h-2v-3z"/></svg>
+                        تقرير PDF
+                    </a>
+                    <a href="{% url 'product_report_excel' product.pk %}"
+                        class="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition border-t border-gray-100">
+                        <svg class="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20"><path d="M4 18h12a2 2 0 002-2V6l-4-4H4a2 2 0 00-2 2v12a2 2 0 002 2zm2-7h8v1H6v-1zm0 2h8v1H6v-1zm0 2h5v1H6v-1z"/></svg>
+                        تقرير Excel
+                    </a>
+                </div>
+            </div>
             <a href="{% url 'product_update' product.pk %}"
                 class="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow-sm">
                 <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -170,9 +195,7 @@
                             data-qty="{{ product.stock_quantity }}" data-ppp="{{ product.pieces_per_package }}">
                             {{ product.stock_quantity }}
                         </span>
-                        <span id="unit-label" class="text-gray-500 font-medium"
-                            data-unit="{{ product.get_unit_measure_display }}">{{ product.get_unit_measure_display
-                            }}</span>
+                        <span id="unit-label" class="text-gray-500 font-medium" data-unit="{{ product.get_unit_measure_display }}">{{ product.get_unit_measure_display }}</span>
                     </div>
 
                     {% if product.is_low_stock %}
@@ -215,23 +238,112 @@
                 <div class="divide-y divide-gray-100">
                     <div class="p-4 flex justify-between items-center">
                         <span class="text-gray-600 text-sm">سعر التكلفة</span>
-                        <span class="font-mono font-medium text-gray-500">{{ product.cost_price }}</span>
+                        <span class="font-mono font-medium text-gray-500">{{ product.cost_price|floatformat:2 }}</span>
                     </div>
                     <div class="p-4 flex justify-between items-center bg-green-50">
                         <span class="text-green-800 font-medium">سعر الجملة</span>
-                        <span class="font-mono font-bold text-green-700 text-lg">{{ product.price_wholesale }}</span>
+                        <span class="font-mono font-bold text-green-700 text-lg">{{ product.price_wholesale|floatformat:2 }}</span>
                     </div>
                     <div class="p-4 flex justify-between items-center">
                         <span class="text-gray-600">نص جملة</span>
-                        <span class="font-mono font-bold text-gray-800">{{ product.price_semi_wholesale }}</span>
+                        <span class="font-mono font-bold text-gray-800">{{ product.price_semi_wholesale|floatformat:2 }}</span>
                     </div>
                     <div class="p-4 flex justify-between items-center">
                         <span class="text-gray-600">سعر قطاعي</span>
-                        <span class="font-mono font-bold text-gray-800">{{ product.price_retail }}</span>
+                        <span class="font-mono font-bold text-gray-800">{{ product.price_retail|floatformat:2 }}</span>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- ====================================== -->
+    <!-- Product Sales History Table            -->
+    <!-- ====================================== -->
+    <div class="mt-8 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-50 rounded-lg flex items-center justify-center">
+                    <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800">سجل مبيعات المنتج</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">آخر {{ sale_items|length }} عملية بيع لهذا الصنف</p>
+                </div>
+            </div>
+            {% if sale_items %}
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">
+                {{ sale_items|length }} فاتورة
+            </span>
+            {% endif %}
+        </div>
+
+        {% if sale_items %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm" dir="rtl">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-600">
+                        <th class="px-5 py-3 text-right font-semibold text-xs uppercase tracking-wider">رقم الفاتورة</th>
+                        <th class="px-5 py-3 text-right font-semibold text-xs uppercase tracking-wider">التاريخ</th>
+                        <th class="px-5 py-3 text-right font-semibold text-xs uppercase tracking-wider">العميل</th>
+                        <th class="px-5 py-3 text-center font-semibold text-xs uppercase tracking-wider">الكمية</th>
+                        <th class="px-5 py-3 text-left font-semibold text-xs uppercase tracking-wider">سعر الوحدة</th>
+                        <th class="px-5 py-3 text-left font-semibold text-xs uppercase tracking-wider">الإجمالي</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for item in sale_items %}
+                    <tr class="hover:bg-gray-50 transition-colors duration-150">
+                        <td class="px-5 py-3 text-right">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-medium bg-gray-100 text-gray-700">
+                                #{{ item.order.id }}
+                            </span>
+                        </td>
+                        <td class="px-5 py-3 text-right text-gray-600">
+                            {{ item.order.created_at|date:"Y-m-d" }}
+                            <span class="text-gray-400 text-xs mr-1">{{ item.order.created_at|date:"h:i A" }}</span>
+                        </td>
+                        <td class="px-5 py-3 text-right">
+                            {% if item.order.customer %}
+                                <span class="font-medium text-gray-800">{{ item.order.customer.first_name }} {{ item.order.customer.last_name }}</span>
+                            {% else %}
+                                <span class="text-gray-400 text-xs">عميل نقدي</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3 text-center">
+                            <span class="inline-flex items-center gap-1 font-bold text-gray-800">
+                                {{ item.quantity|floatformat:"-2" }}
+                                <span class="text-[10px] text-gray-400 font-normal">{{ product.get_unit_measure_display }}</span>
+                            </span>
+                        </td>
+                        <td class="px-5 py-3 text-left font-mono text-gray-700">{{ item.price|floatformat:2 }}</td>
+                        <td class="px-5 py-3 text-left font-mono font-bold text-gray-900">{{ item.subtotal|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <!-- Totals Footer -->
+                <tfoot>
+                    <tr class="bg-gray-50 border-t-2 border-gray-200">
+                        <td colspan="3" class="px-5 py-3 text-right font-bold text-gray-700">الإجمالي</td>
+                        <td class="px-5 py-3 text-center font-bold text-indigo-700">{{ total_sold_qty|floatformat:"-2" }}</td>
+                        <td class="px-5 py-3"></td>
+                        <td class="px-5 py-3 text-left font-mono font-bold text-indigo-700 text-base">{{ total_sold_revenue|floatformat:2 }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div class="py-12 text-center">
+            <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+            </svg>
+            <p class="text-gray-400 font-medium">لا توجد مبيعات مسجلة لهذا المنتج بعد</p>
+        </div>
+        {% endif %}
     </div>
 </div>
 
@@ -276,5 +388,14 @@
             });
         }
     }
+
+    // Close report dropdown on click outside
+    document.addEventListener('click', function(e) {
+        const dd = document.getElementById('report-dropdown');
+        const menu = document.getElementById('report-menu');
+        if (dd && menu && !dd.contains(e.target)) {
+            menu.classList.add('hidden');
+        }
+    });
 </script>
 {% endblock %}

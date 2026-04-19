@@ -13,6 +13,10 @@
     </div>
 
     <div class="flex items-center gap-4">
+        <a href="{% url 'user_guide' %}" class="inline-flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-teal-50 text-teal-700 font-bold hover:bg-teal-100 transition">
+            <i class="fas fa-book-open"></i>
+            <span class="text-sm hidden md:inline">دليل المستخدم</span>
+        </a>
         
         <!-- Notification Area -->
         <div class="relative" id="notification-container">
@@ -43,7 +47,7 @@
         </div>
         
         <!-- Audio for Sound -->
-        <audio id="notification-sound" src="/static/sounds/notification.mp3" preload="auto"></audio>
+        <audio id="notification-sound" src="{% if sys_settings.notification_sound %}{{ sys_settings.notification_sound.url }}{% else %}/static/sounds/notification.mp3{% endif %}" preload="auto"></audio>
 
 
         <!-- Search Bar -->
@@ -60,31 +64,57 @@
             </form>
         </div>
         
+        {% url 'my_profile' as my_profile_url %}
         <!-- User Profile -->
-        <div class="flex items-center gap-2">
-            <div class="w-8 h-8 overflow-hidden rounded-full bg-teal-500 text-white flex items-center justify-center font-bold uppercase select-none">
+        <a href="{% if my_profile_url %}{{ my_profile_url }}{% else %}/accounts/profile/{% endif %}" class="flex items-center gap-2 hover:bg-gray-50 p-1.5 rounded-xl transition group">
+            <div class="w-8 h-8 overflow-hidden rounded-full bg-teal-500 text-white flex items-center justify-center font-bold uppercase select-none group-hover:scale-105 transition-transform">
                 {% if request.user.is_authenticated %}
                     {{ request.user.first_name|first|default:request.user.username|first }}
                 {% else %}
                     ?
                 {% endif %}
             </div>
-            <span class="text-sm font-medium text-gray-700 hidden md:block">
+            <span class="text-sm font-medium text-gray-700 hidden md:block group-hover:text-teal-600 transition-colors">
                 {% if request.user.is_authenticated %}
                     {{ request.user.get_full_name|default:request.user.username }}
                 {% else %}
                     زائر
                 {% endif %}
             </span>
-        </div>
+        </a>
     </div>
 </header>
 
 <script>
     // --- Notification System Logic ---
     let lastUnreadCount = 0;
+    let lastLatestId = 0;
     const sound = document.getElementById('notification-sound');
     
+    // Auto-enable audio on first user interaction
+    function enableAudioOnInteraction() {
+        if (!sound) return;
+
+        // Request Notification Permission
+        if ("Notification" in window && Notification.permission === "default") {
+             Notification.requestPermission();
+        }
+
+        const activate = () => {
+            sound.play().then(() => {
+                sound.pause();
+                sound.currentTime = 0;
+                console.log("Audio enabled via interaction.");
+                document.removeEventListener('click', activate);
+                document.removeEventListener('keydown', activate);
+            }).catch(e => {
+                // Ignore errors here
+            });
+        };
+        document.addEventListener('click', activate, { once: true });
+        document.addEventListener('keydown', activate, { once: true });
+    }
+
     // Toggle Dropdown
     function toggleNotifications() {
         const dropdown = document.getElementById('notification-dropdown');
@@ -94,38 +124,83 @@
     // Close dropdown when clicking outside
     document.addEventListener('click', function(event) {
         const container = document.getElementById('notification-container');
-        if (!container.contains(event.target)) {
-            document.getElementById('notification-dropdown').classList.add('hidden');
+        if (!container && !event.target) return;
+        if (container && !container.contains(event.target)) {
+            const dropdown = document.getElementById('notification-dropdown');
+            if (dropdown) dropdown.classList.add('hidden');
         }
     });
 
-    // Fetch Notifications
-    async function fetchNotifications() {
+    /**
+     * Optimized Polling: 
+     * 1. First check unread_count and latest_id (lightweight)
+     * 2. Only fetch full data if they changed
+     */
+    async function pollNotifications() {
         try {
-            const response = await fetch('/notifications/api/get/');
-            const data = await response.json();
+            const checkResponse = await fetch('/notifications/api/check/');
+            if (!checkResponse.ok) return;
+            const checkData = await checkResponse.json();
             
-            updateNotificationUI(data);
-            
-            // Play Sound if new notification arrived
-            if (data.unread_count > lastUnreadCount) {
-                try {
-                    sound.currentTime = 0;
-                    sound.play().catch(e => console.log("Audio play failed (interaction needed first):", e));
-                } catch(e) { console.error(e); }
+            // Check if something changed
+            if (checkData.unread_count !== lastUnreadCount || checkData.latest_id !== lastLatestId) {
+                
+                // Fetch full data for UI update
+                const response = await fetch('/notifications/api/get/');
+                const data = await response.json();
+                updateNotificationUI(data);
+                
+                // Play Sound and Show Native Notification if new notification arrived
+                if (checkData.unread_count > lastUnreadCount || checkData.latest_id > lastLatestId) {
+                    playNotificationSound();
+                    
+                    // Show Native Notification for the newest one
+                    if (data.notifications && data.notifications.length > 0) {
+                        showNativeNotification(data.notifications[0]);
+                    }
+                }
+                
+                lastUnreadCount = checkData.unread_count;
+                lastLatestId = checkData.latest_id;
             }
-            
-            lastUnreadCount = data.unread_count;
-
         } catch (error) {
-            console.error('Error fetching notifications:', error);
+            // Error logged by global interceptor if critical
         }
+    }
+
+    function showNativeNotification(notif) {
+        if (!("Notification" in window)) return;
+        
+        if (Notification.permission === "granted") {
+            const n = new Notification(notif.title, {
+                body: notif.message
+            });
+            n.onclick = () => {
+                window.focus();
+                markReadAndRedirect(notif.id, notif.link);
+            };
+        }
+    }
+
+    function playNotificationSound() {
+        if (!sound) return;
+        try {
+            sound.currentTime = 0;
+            const playPromise = sound.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(e => {
+                    // Normal behavior if user hasn't clicked yet
+                    console.log("Audio play deferred.");
+                });
+            }
+        } catch(e) { /* ignore */ }
     }
 
     // Update UI
     function updateNotificationUI(data) {
         const badge = document.getElementById('notification-badge');
         const list = document.getElementById('notification-list');
+        if (!badge || !list) return;
         
         // Update Badge
         if (data.unread_count > 0) {
@@ -137,7 +212,7 @@
 
         // Update List
         list.innerHTML = '';
-        if (data.notifications.length === 0) {
+        if (!data.notifications || data.notifications.length === 0) {
             list.innerHTML = '<li class="px-4 py-3 text-sm text-gray-500 text-center">لا توجد إشعارات جديدة</li>';
             return;
         }
@@ -145,7 +220,10 @@
         data.notifications.forEach(notif => {
             const item = document.createElement('li');
             item.className = 'px-4 py-3 hover:bg-gray-50 transition cursor-pointer flex flex-col gap-1';
-            item.onclick = () => markReadAndRedirect(notif.id, notif.link);
+            item.onclick = (e) => {
+                e.stopPropagation();
+                markReadAndRedirect(notif.id, notif.link);
+            };
             
             item.innerHTML = `
                 <div class="flex justify-between items-start">
@@ -161,20 +239,49 @@
 
     // Mark as Read & Redirect
     async function markReadAndRedirect(id, link) {
-        await fetch(`/notifications/api/read/${id}/`, { method: 'POST' });
-        fetchNotifications(); // Refresh UI
-        if (link) window.location.href = link;
+        try {
+            await fetch(`/notifications/api/read/${id}/`, { 
+                method: 'POST',
+                headers: { 'X-CSRFToken': getCookie('csrftoken') }
+            });
+            lastUnreadCount = -1; 
+            pollNotifications(); 
+            if (link && link !== '#') window.location.href = link;
+        } catch(e) { console.error(e); }
+    }
+
+    // Helper to get CSRF
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
     }
 
     // Mark All Read
     async function markAllRead() {
-        await fetch('/notifications/api/read-all/', { method: 'POST' });
-        fetchNotifications();
+        await fetch('/notifications/api/read-all/', { 
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') }
+        });
+        lastUnreadCount = -1;
+        pollNotifications();
     }
 
-    // Poll every 15 seconds
-    setInterval(fetchNotifications, 15000);
-    
-    // Initial fetch
-    document.addEventListener('DOMContentLoaded', fetchNotifications);
+    // Initially poll
+    document.addEventListener('DOMContentLoaded', () => {
+        pollNotifications();
+        enableAudioOnInteraction();
+    });
+
+    // Poll every 8 seconds for a better "live" feel while remaining bandwidth-efficient
+    setInterval(pollNotifications, 8000);
 </script>   

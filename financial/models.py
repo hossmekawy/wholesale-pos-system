@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction as db_transaction
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.db.models import Sum, F
@@ -109,6 +109,7 @@ class Transaction(models.Model):
         ('INCOME', 'إيراد خارجي (غير مبيعات)'),
         ('EXPENSE', 'مصروفات تشغيل'),
         ('WITHDRAWAL', 'سحب مالك / مسحوبات'),
+        ('REFUND', 'مرتجع بيع'),
         ('DEPOSIT', 'إيداع في الخزنة'),
         ('TRANSFER', 'تحويل بين الحسابات'),
         ('SUPPLIER_PAYMENT', 'سند صرف مورد'),
@@ -126,21 +127,46 @@ class Transaction(models.Model):
     to_account = models.ForeignKey(Account, related_name='incoming_transfers', on_delete=models.PROTECT, null=True, blank=True, verbose_name="إلى حساب (في حالة التحويل)")
 
     def save(self, *args, **kwargs):
-        # حفظ المعاملة أولاً
         is_new = self.pk is None
-        super().save(*args, **kwargs)
-        
-        # تحديث رصيد الحساب باستخدام F expressions لضمان الدقة وتجنب التضارب
-        if is_new:
-            if self.transaction_type in ['EXPENSE', 'WITHDRAWAL', 'SUPPLIER_PAYMENT']:
-                Account.objects.filter(pk=self.account_id).update(balance=F('balance') - self.amount)
+        # Wrap save + balance update atomically to prevent phantom transactions
+        with db_transaction.atomic():
+            super().save(*args, **kwargs)
             
-            elif self.transaction_type in ['INCOME', 'DEPOSIT', 'SALE']:
-                Account.objects.filter(pk=self.account_id).update(balance=F('balance') + self.amount)
-            
-            elif self.transaction_type == 'TRANSFER' and self.to_account:
-                Account.objects.filter(pk=self.account_id).update(balance=F('balance') - self.amount)
-                Account.objects.filter(pk=self.to_account_id).update(balance=F('balance') + self.amount)
+            # تحديث رصيد الحساب باستخدام select_for_update + F expressions
+            if is_new:
+                if self.transaction_type in ['EXPENSE', 'WITHDRAWAL', 'SUPPLIER_PAYMENT', 'REFUND']:
+                    Account.objects.select_for_update().filter(pk=self.account_id).update(
+                        balance=F('balance') - self.amount
+                    )
+                
+                elif self.transaction_type in ['INCOME', 'DEPOSIT', 'SALE']:
+                    Account.objects.select_for_update().filter(pk=self.account_id).update(
+                        balance=F('balance') + self.amount
+                    )
+                
+                elif self.transaction_type == 'TRANSFER' and self.to_account:
+                    Account.objects.select_for_update().filter(pk=self.account_id).update(
+                        balance=F('balance') - self.amount
+                    )
+                    Account.objects.select_for_update().filter(pk=self.to_account_id).update(
+                        balance=F('balance') + self.amount
+                    )
 
     def __str__(self):
         return f"{self.get_transaction_type_display()} - {self.amount}"
+
+
+class ShiftEmailLog(models.Model):
+    shift = models.ForeignKey(DailyShift, on_delete=models.CASCADE, related_name='email_logs', verbose_name="الشيفت")
+    sent_at = models.DateTimeField(auto_now_add=True, verbose_name="وقت الإرسال")
+    success = models.BooleanField(default=False, verbose_name="تم الإرسال بنجاح")
+    error_message = models.TextField(blank=True, default='', verbose_name="رسالة الخطأ")
+
+    class Meta:
+        verbose_name = "سجل إرسال إيميل الشيفت"
+        verbose_name_plural = "سجلات إرسال إيميلات الشيفت"
+        ordering = ['-sent_at']
+
+    def __str__(self):
+        status = "نجاح" if self.success else "فشل"
+        return f"Shift #{self.shift_id} - {status} - {self.sent_at:%Y-%m-%d %H:%M}"

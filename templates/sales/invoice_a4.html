@@ -27,13 +27,7 @@
         @page {
 
             /* Sets the PDF page size based on the variable passed from View */
-            size: {
-                    {
-                    print_style|upper
-                }
-            }
-
-            ;
+            size: {{ print_style|upper }};
             margin: 0;
         }
 
@@ -58,15 +52,20 @@
         .size-a5 {
             width: 148mm;
             min-height: 210mm;
-            padding: 10mm;
-            padding-bottom: 20mm;
+            padding: 5mm; /* reduced from 10mm */
+            padding-bottom: 5mm;
             font-size: 11px;
         }
+        
+        .size-a5 .header-col { padding: 8px; }
+        .size-a5 .shop-name { font-size: 1.3rem; margin-bottom: 2px; }
+        .size-a5 .total-row { padding: 2px 8px; }
+        .size-a5 .info-col { padding: 4px; }
+        .size-a5 td, .size-a5 th { padding: 4px 6px; }
+        .size-a5 .qr-img { height: 45px; width: 45px; }
 
         /* --- PDF Override Mode --- */
-            {
-            % if is_pdf %
-        }
+        {% if is_pdf %}
 
         body {
             background-color: white;
@@ -85,9 +84,7 @@
             display: none !important;
         }
 
-            {
-            % endif %
-        }
+        {% endif %}
 
         /* --- LAYOUT UTILS --- */
         .main-box {
@@ -318,7 +315,6 @@
             width: 100%;
             border-top: 2px solid #000;
             background: white;
-            page-break-inside: avoid;
         }
 
         .notes-area {
@@ -335,22 +331,6 @@
             vertical-align: top;
         }
 
-        /* A5 Footer Stack */
-        .size-a5 .footer-section {
-            display: block;
-        }
-
-        .size-a5 .notes-area {
-            display: block;
-            width: 100%;
-            border-left: none;
-            border-top: 2px solid #000;
-        }
-
-        .size-a5 .totals-area {
-            display: block;
-            width: 100%;
-        }
 
         .total-row {
             display: flex;
@@ -417,10 +397,11 @@
             }
 
             .page {
-                margin: 0;
-                width: 100%;
-                box-shadow: none;
-                border: none;
+                margin: 0 !important;
+                width: 100% !important;
+                min-height: auto !important;
+                box-shadow: none !important;
+                border: none !important;
             }
 
             thead {
@@ -482,14 +463,12 @@
                     <p class="shop-addr">{{ sys_settings.address }}</p>
                     <div class="mt-2">
                         <span class="badge">Tel</span>
-                        <span class="num font-bold" style="font-size:1.1rem; margin-right:5px;">{{ sys_settings.phone
-                            }}</span>
+                        <span class="num font-bold" style="font-size:1.1rem; margin-right:5px;">{{ sys_settings.phone }}</span>
                     </div>
                     {% if sys_settings.tax_number %}
                     <div class="mt-1">
                         <span class="badge">VAT</span>
-                        <span class="num font-bold text-xs" style="margin-right:5px;">{{ sys_settings.tax_number
-                            }}</span>
+                        <span class="num font-bold text-xs" style="margin-right:5px;">{{ sys_settings.tax_number }}</span>
                     </div>
                     {% endif %}
                 </div>
@@ -520,8 +499,7 @@
                 <div class="info-row">
                     <div class="info-col">
                         <span class="label">العميل</span>
-                        <span class="value">{% if order.customer %}{{ order.customer.first_name }} {{
-                            order.customer.last_name }}{% else %}عميل نقدي{% endif %}</span>
+                        <span class="value">{% if order.customer %}{{ order.customer.first_name }} {{ order.customer.last_name }}{% else %}عميل نقدي{% endif %}</span>
                     </div>
                     <div class="info-col" style="border-left:none;">
                         <span class="label">الموظف</span>
@@ -541,8 +519,7 @@
                 </div>
                 <div class="info-col">
                     <span class="label">العميل</span>
-                    <span class="value">{% if order.customer %}{{ order.customer.first_name }} {{
-                        order.customer.last_name }}{% else %}عميل نقدي{% endif %}</span>
+                    <span class="value">{% if order.customer %}{{ order.customer.first_name }} {{ order.customer.last_name }}{% else %}عميل نقدي{% endif %}</span>
                 </div>
                 <div class="info-col">
                     <span class="label">الموظف</span>
@@ -582,6 +559,10 @@
             {% if print_style == 'a5' %}
             <div class="footer-section">
                 <div class="totals-area">
+                    <div class="total-row" style="border-bottom: 1px dashed #ccc;">
+                        <span class="font-bold" style="color:#4b5563;">اجمالي القطع</span>
+                        <span class="num font-bold">{{ order.total_pieces|floatformat:"-2" }}</span>
+                    </div>
                     <div class="total-row">
                         <span class="font-bold" style="color:#4b5563;">المجموع</span>
                         <span class="num font-bold">{{ order.subtotal_amount|floatformat:"-2"|intcomma }}</span>
@@ -626,10 +607,14 @@
                         {% endif %}
                     </div>
                     <div class="flex gap-4 text-xs mb-2" style="color:#4b5563;">
-                        <div style="margin-left: 15px;"><span class="font-bold" style="color:black;">الدفع: </span>{{
-                            order.get_payment_method_display }}</div>
-                        <div><span class="font-bold" style="color:black;">الوقت: </span><span class="num">{% now "H:i"
-                                %}</span></div>
+                        <div style="margin-left: 15px;"><span class="font-bold" style="color:black;">الدفع: </span>
+                            {% if order.payment_method == 'custom' %}
+                                مقسم ({% if order.cash_paid > 0 %}نقدي: {{ order.cash_paid }}{% endif %}{% if order.wallet_paid > 0 %} | محفظة: {{ order.wallet_paid }}{% endif %}{% if order.instapay_paid > 0 %} | إنستاباي: {{ order.instapay_paid }}{% endif %})
+                            {% else %}
+                                {{ order.get_payment_method_display }}
+                            {% endif %}
+                        </div>
+                        <div><span class="font-bold" style="color:black;">الوقت: </span><span class="num">{% now "H:i" %}</span></div>
                     </div>
                     <div class="flex justify-between items-end mt-4">
                         {% if sys_settings.show_qr %}
@@ -657,10 +642,14 @@
                         {% endif %}
                     </div>
                     <div class="flex gap-4 text-xs mb-2" style="color:#4b5563;">
-                        <div style="margin-left: 15px;"><span class="font-bold" style="color:black;">الدفع: </span>{{
-                            order.get_payment_method_display }}</div>
-                        <div><span class="font-bold" style="color:black;">الوقت: </span><span class="num">{% now "H:i"
-                                %}</span></div>
+                        <div style="margin-left: 15px;"><span class="font-bold" style="color:black;">الدفع: </span>
+                            {% if order.payment_method == 'custom' %}
+                                مقسم ({% if order.cash_paid > 0 %}نقدي: {{ order.cash_paid }}{% endif %}{% if order.wallet_paid > 0 %} | محفظة: {{ order.wallet_paid }}{% endif %}{% if order.instapay_paid > 0 %} | إنستاباي: {{ order.instapay_paid }}{% endif %})
+                            {% else %}
+                                {{ order.get_payment_method_display }}
+                            {% endif %}
+                        </div>
+                        <div><span class="font-bold" style="color:black;">الوقت: </span><span class="num">{% now "H:i" %}</span></div>
                     </div>
                     {% if order.is_tailoring %}
                     <div class="mb-2 p-2 border bg-gray" style="border-radius:4px; font-size:0.75rem;">
@@ -674,87 +663,86 @@
                         <img src="https://api.qrserver.com/v1/create-qr-code/?size=90x90&data={{ sys_settings.qr_link|default:order.id }}"
                             class="qr-img" alt="QR">
                         {% endif %}
-                        <div class="text-center" style="flex:1;">
-                            <p class="font-bold text-sm">{{ sys_settings.thank_you_text }}</p>
-                            <p class="text-xs font-bold mt-1 border-t border-black inline-block px-2">*** نهاية الفاتورة
-                                ***</p>
+                        <div style="margin-left: 15px;"><span class="font-bold" style="color:black;">الدفع: </span>{{ order.payment_details_display }}</div>
+                    </div>
+
+                    <div class="totals-area">
+                        <div class="total-row" style="border-bottom: 1px dashed #ccc;">
+                            <span class="font-bold" style="color:#4b5563;">اجمالي القطع</span>
+                            <span class="num font-bold">{{ order.total_pieces|floatformat:"-2" }}</span>
                         </div>
+                        <div class="total-row">
+                            <span class="font-bold" style="color:#4b5563;">المجموع</span>
+                            <span class="num font-bold">{{ order.subtotal_amount|floatformat:"-2"|intcomma }}</span>
+                        </div>
+                        {% if order.discount > 0 %}
+                        <div class="total-row text-red bg-red-light">
+                            <span class="font-bold">خصم</span>
+                            <span class="num font-bold">- {{ order.discount|floatformat:"-2"|intcomma }}</span>
+                        </div>
+                        {% endif %}
+                        {% if order.delivery_cost > 0 %}
+                        <div class="total-row">
+                            <span class="font-bold" style="color:#4b5563;">توصيل</span>
+                            <span class="num font-bold">{{ order.delivery_cost|floatformat:"-2"|intcomma }}</span>
+                        </div>
+                        {% endif %}
+                        <div class="total-row final">
+                            <span>الإجمالي</span>
+                            <span class="num">{{ order.total_amount|floatformat:"-2"|intcomma }}</span>
+                        </div>
+                        <div class="total-row bg-gray">
+                            <span class="font-bold text-xs">المدفوع</span>
+                            <span class="num font-bold">{{ order.received_amount|floatformat:"-2"|intcomma }}</span>
+                        </div>
+                        {% if order.remaining_amount > 0 %}
+                        <div class="total-row bg-red-light text-red">
+                            <span class="font-bold text-xs">المتبقي</span>
+                            <span class="num font-bold">{{ order.remaining_amount|floatformat:"-2"|intcomma }}</span>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
+                {% endif %}
 
-                <div class="totals-area">
-                    <div class="total-row">
-                        <span class="font-bold" style="color:#4b5563;">المجموع</span>
-                        <span class="num font-bold">{{ order.subtotal_amount|floatformat:"-2"|intcomma }}</span>
-                    </div>
-                    {% if order.discount > 0 %}
-                    <div class="total-row text-red bg-red-light">
-                        <span class="font-bold">خصم</span>
-                        <span class="num font-bold">- {{ order.discount|floatformat:"-2"|intcomma }}</span>
-                    </div>
-                    {% endif %}
-                    {% if order.delivery_cost > 0 %}
-                    <div class="total-row">
-                        <span class="font-bold" style="color:#4b5563;">توصيل</span>
-                        <span class="num font-bold">{{ order.delivery_cost|floatformat:"-2"|intcomma }}</span>
-                    </div>
-                    {% endif %}
-                    <div class="total-row final">
-                        <span>الإجمالي</span>
-                        <span class="num">{{ order.total_amount|floatformat:"-2"|intcomma }}</span>
-                    </div>
-                    <div class="total-row bg-gray">
-                        <span class="font-bold text-xs">المدفوع</span>
-                        <span class="num font-bold">{{ order.received_amount|floatformat:"-2"|intcomma }}</span>
-                    </div>
-                    {% if order.remaining_amount > 0 %}
-                    <div class="total-row bg-red-light text-red">
-                        <span class="font-bold text-xs">المتبقي</span>
-                        <span class="num font-bold">{{ order.remaining_amount|floatformat:"-2"|intcomma }}</span>
-                    </div>
-                    {% endif %}
-                </div>
             </div>
-            {% endif %}
-
         </div>
-    </div>
 
-    <!-- Script for Browser Preview Only (Fallback) -->
-    <script>
-        {% if not arabic_total_text %}
-        function tafqeet(n) {
-            if (n === 0) return "صفر";
-            var parts = n.toString().split(".");
-            var whole = parseInt(parts[0]);
-            var dec = parts.length > 1 ? parseInt(parts[1].substring(0, 2)) : 0;
-            function convert(num) {
-                const units = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"];
-                const tens = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
-                const hundreds = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
-                if (num < 20) return units[num];
-                if (num < 100) return tens[Math.floor(num / 10)] + (num % 10 !== 0 ? " و" + units[num % 10] : "");
-                if (num < 1000) return hundreds[Math.floor(num / 100)] + (num % 100 !== 0 ? " و" + convert(num % 100) : "");
-                if (num < 1000000) {
-                    var th = Math.floor(num / 1000), rem = num % 1000;
-                    var thStr = (th === 1 ? "ألف" : th === 2 ? "ألفان" : (th <= 10 ? convert(th) + " آلاف" : convert(th) + " ألف"));
-                    return thStr + (rem !== 0 ? " و" + convert(rem) : "");
+        <!-- Script for Browser Preview Only (Fallback) -->
+        <script>
+            {% if not arabic_total_text %}
+            function tafqeet(n) {
+                if (n === 0) return "صفر";
+                var parts = n.toString().split(".");
+                var whole = parseInt(parts[0]);
+                var dec = parts.length > 1 ? parseInt(parts[1].substring(0, 2)) : 0;
+                function convert(num) {
+                    const units = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"];
+                    const tens = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+                    const hundreds = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
+                    if (num < 20) return units[num];
+                    if (num < 100) return tens[Math.floor(num / 10)] + (num % 10 !== 0 ? " و" + units[num % 10] : "");
+                    if (num < 1000) return hundreds[Math.floor(num / 100)] + (num % 100 !== 0 ? " و" + convert(num % 100) : "");
+                    if (num < 1000000) {
+                        var th = Math.floor(num / 1000), rem = num % 1000;
+                        var thStr = (th === 1 ? "ألف" : th === 2 ? "ألفان" : (th <= 10 ? convert(th) + " آلاف" : convert(th) + " ألف"));
+                        return thStr + (rem !== 0 ? " و" + convert(rem) : "");
+                    }
+                    return num.toString();
                 }
-                return num.toString();
+                var result = convert(whole) + " جنيهاً";
+                if (dec > 0) {
+                    if (parts[1] && parts[1].length === 1) dec = dec * 10;
+                    result += " و " + convert(dec) + " قرشاً";
+                }
+                return result + " لا غير";
             }
-            var result = convert(whole) + " جنيهاً";
-            if (dec > 0) {
-                if (parts[1] && parts[1].length === 1) dec = dec * 10;
-                result += " و " + convert(dec) + " قرشاً";
-            }
-            return result + " لا غير";
-        }
-        window.onload = function () {
-            const total = parseFloat("{{ order.total_amount }}");
-            if (!isNaN(total)) document.getElementById('arabic-total-text').innerText = tafqeet(total);
-        };
-        {% endif %}
-    </script>
+            window.onload = function () {
+                const total = parseFloat("{{ order.total_amount }}");
+                if (!isNaN(total)) document.getElementById('arabic-total-text').innerText = tafqeet(total);
+            };
+            {% endif %}
+        </script>
 </body>
 
 </html>

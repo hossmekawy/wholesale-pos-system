@@ -107,6 +107,60 @@
                     </div>
                 </div>
 
+                <h3 class="text-lg font-semibold text-teal-700 border-b pb-2 pt-4">إعدادات التنبيهات</h3>
+                <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200">
+                    <label class="block text-sm font-bold text-indigo-800 mb-2">
+                        <i class="fas fa-volume-up ml-1"></i> صوت تنبيه الإشعارات (MP3)
+                    </label>
+                    {{ form.notification_sound }}
+                    {% if setting.notification_sound %}
+                        <div class="mt-2 flex items-center gap-2">
+                            <span class="text-xs text-indigo-600">الملف الحالي:</span>
+                            <audio controls class="h-8 max-w-full">
+                                <source src="{{ setting.notification_sound.url }}" type="audio/mpeg">
+                            </audio>
+                        </div>
+                    {% endif %}
+                    <p class="text-xs text-indigo-600 mt-2">سيتم تشغيل هذا الصوت لكل الموظفين عند وصول إشعار جديد</p>
+                </div>
+
+                <h3 class="text-lg font-semibold text-teal-700 border-b pb-2 pt-4">إعدادات البريد الإلكتروني</h3>
+                <div class="bg-emerald-50 p-4 rounded-lg border border-emerald-200 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">البريد المُرسِل (Gmail)</label>
+                        {{ form.gmail_sender_email }}
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <label class="block text-sm font-medium text-gray-700">كلمة مرور التطبيق (App Password)</label>
+                            <button type="button" onclick="openGmailHelpModal()" class="w-5 h-5 rounded-full bg-gray-800 text-white text-xs font-bold leading-5 text-center">?</button>
+                        </div>
+                        {{ form.gmail_app_password }}
+                    </div>
+                    <div class="grid grid-cols-1 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">بريد المستلم 1</label>
+                            {{ form.recipient_1 }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">بريد المستلم 2</label>
+                            {{ form.recipient_2 }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">بريد المستلم 3</label>
+                            {{ form.recipient_3 }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">بريد المستلم 4</label>
+                            {{ form.recipient_4 }}
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">بريد المستلم 5</label>
+                            {{ form.recipient_5 }}
+                        </div>
+                    </div>
+                </div>
+
                 <!-- معاينة اللوجو الحالي -->
                 {% if setting.logo_base64 %}
                 <div class="mt-6 text-center">
@@ -186,4 +240,47 @@
         </div>
     </div>
 </div>
+
+<div id="gmailHelpModal" class="fixed inset-0 z-[9999] hidden bg-black/50 items-center justify-center p-4" dir="rtl">
+    <div class="bg-white rounded-2xl w-full max-w-xl shadow-2xl border border-gray-200 overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+            <h5 class="font-bold text-lg text-gray-800">كيفية الحصول على App Password من Gmail</h5>
+            <button type="button" onclick="closeGmailHelpModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-bold">×</button>
+        </div>
+        <div class="px-5 py-4 text-sm leading-8 text-gray-700">
+            <ol class="list-decimal pr-4 space-y-1">
+                <li>افتح حساب Google ثم ادخل إلى Security (الأمان).</li>
+                <li>فعّل التحقق بخطوتين (Step Verification-2) إذا لم يكن مفعلا.</li>
+                <li>بعد التفعيل، ادخل إلى App passwords.</li>
+                <li>اختر Mail ثم اختر الجهاز أو Custom name.</li>
+                <li>اضغط Generate وانسخ كلمة المرور المكونة من 16 حرفا.</li>
+                <li>ضعها هنا في حقل "كلمة مرور التطبيق" واحفظ الإعدادات.</li>
+            </ol>
+        </div>
+        <div class="px-5 py-4 border-t border-gray-100 flex justify-end">
+            <button type="button" onclick="closeGmailHelpModal()" class="px-4 py-2 bg-gray-800 text-white rounded-lg">إغلاق</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openGmailHelpModal() {
+        const modal = document.getElementById('gmailHelpModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeGmailHelpModal() {
+        const modal = document.getElementById('gmailHelpModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    document.addEventListener('click', function (e) {
+        const modal = document.getElementById('gmailHelpModal');
+        if (!modal.classList.contains('hidden') && e.target === modal) {
+            closeGmailHelpModal();
+        }
+    });
+</script>
 {% endblock %}

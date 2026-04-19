@@ -1,7 +1,188 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="space-y-6">
+<style>
+@media print {
+    /* Set page settings */
+    @page { margin: 5mm; size: A4 landscape; }
+
+    /* Hide standard UI elements */
+    body { background: #fff !important; }
+    aside, #sidebar, #sidebar-overlay, header, nav, #toast-container, .top-bar, .no-print, #deleteOrderModal { display: none !important; }
+    
+    /* Make the printed area take full space */
+    main { padding: 0 !important; margin: 0 !important; }
+    
+    /* Dedicated print report styles */
+    #invoices-print-report {
+        display: block !important;
+        direction: rtl;
+        font-family: 'Cairo', Arial, sans-serif;
+        color: #000;
+        background: white;
+    }
+
+    .report-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 2px solid #000;
+        padding-bottom: 10px;
+        margin-bottom: 15px;
+    }
+
+    .report-title-section h1 { font-size: 18px; margin: 0 0 5px 0; }
+    .report-title-section p, .company-info p { font-size: 12px; margin: 2px 0; }
+
+    .report-summary {
+        margin-bottom: 15px;
+        background: #f5f5f5 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+    }
+
+    .summary-table { width: 100%; border: none; }
+    .summary-table td { font-size: 13px; border: none; padding: 2px 10px; }
+
+    .report-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+    }
+
+    .report-table th {
+        background: #333 !important;
+        color: white !important;
+        padding: 6px 8px;
+        text-align: right;
+        font-size: 12px;
+        border: 1px solid #555;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .report-table td {
+        padding: 5px 8px;
+        border: 1px solid #ddd;
+        text-align: right;
+        vertical-align: middle;
+    }
+
+    .report-table tr:nth-child(even) td {
+        background: #f9f9f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .report-table tfoot .totals-row td {
+        background: #eee !important;
+        font-weight: bold;
+        border-top: 2px solid #000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .report-table tr { page-break-inside: avoid; }
+    .report-header, .report-summary { page-break-inside: avoid; page-break-after: avoid; }
+    .report-footer {
+        page-break-before: avoid;
+        text-align: center;
+        margin-top: 15px;
+        font-size: 11px;
+        color: #666;
+    }
+}
+</style>
+
+<!-- Hidden Print Report (Only visible via @media print) -->
+<div id="invoices-print-report" style="display:none;" class="print-only">
+    <div class="report-header">
+        <div class="company-info" style="display:flex; flex-direction:column; gap:4px;">
+            {% if sys_settings.logo_base64 %}
+                <img src="{{ sys_settings.logo_base64 }}" class="report-logo" style="max-height:50px; object-fit:contain; align-self:flex-start;">
+            {% endif %}
+            <h2 style="font-size:16px; margin:0;">{{ sys_settings.shop_name|default:"اسم الشركة" }}</h2>
+            <p>{{ sys_settings.address|default:"" }} {% if sys_settings.phone %}— {{ sys_settings.phone }}{% endif %}</p>
+        </div>
+        <div class="report-title-section" style="text-align:left;">
+            <h1>تقرير المبيعات (سجل الفواتير)</h1>
+            <p>تاريخ الطباعة: {% now "Y-m-d H:i" %}</p>
+            {% if date_from or date_to %}
+                <p>الفترة: {{ date_from|default:"البداية" }} — {{ date_to|default:"اليوم" }}</p>
+            {% endif %}
+            {% if user_filter %}
+                {% for u in users %}
+                    {% if u.id|stringformat:"s" == user_filter|stringformat:"s" %}
+                        <p>الكاشير: {{ u.username }}</p>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="report-summary">
+        <table class="summary-table">
+            <tr>
+                <td><strong>إجمالي المبيعات:</strong> {{ orders_total|floatformat:2 }} ج.م</td>
+                <td><strong>إجمالي التحصيل (كاش):</strong> {{ orders_collected|floatformat:2 }} ج.م</td>
+                <td><strong>عدد العمليات:</strong> {{ orders_count }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th style="width: 8%;">رقم الفاتورة</th>
+                <th style="width: 15%;">التاريخ</th>
+                <th style="width: 25%;">العميل</th>
+                <th style="width: 15%;">المطلوب</th>
+                <th style="width: 15%;">المدفوع</th>
+                <th style="width: 22%;">الحالة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in orders %}
+            <tr>
+                <td style="font-family: monospace; font-weight:bold; font-size: 13px;">#{{ order.id }}</td>
+                <td>{{ order.created_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    {{ order.customer.first_name|default:"عميل نقدي" }} {{ order.customer.last_name|default:"" }}
+                    {% if order.customer %}<br><small style="color: #666;">{{ order.customer.phone }}</small>{% endif %}
+                </td>
+                <td style="font-weight:bold;">{{ order.total_amount|floatformat:2 }}</td>
+                <td style="color: green; font-weight:bold;">{{ order.received_amount|floatformat:2 }}</td>
+                <td style="font-weight: bold;">
+                    {% if order.remaining_amount <= 0 %}
+                        <span style="color: green;">مسدد ✓</span>
+                    {% else %}
+                        <span style="color: red;">متبقي {{ order.remaining_amount|floatformat:2 }}</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align:center; padding: 20px;">لا توجد مبيعات في هذه الفترة</td></tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr class="totals-row">
+                <td colspan="3"><strong>الإجمالي</strong></td>
+                <td><strong>{{ orders_total|floatformat:2 }}</strong></td>
+                <td><strong style="color: green;">{{ orders_collected|floatformat:2 }}</strong></td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="report-footer">
+        <p>--- نهاية التقرير ---</p>
+    </div>
+</div>
+
+<!-- Screen Layout Content -->
+<div class="space-y-6 no-print">
     
     <!-- 1. Stats Bar (Reflects Current Filter) -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -141,14 +322,17 @@
                                 </div>
 
                                 <!-- 3. Direct Silent Print (Fast) -->
-                                <div class="flex gap-1">
-                                    <button onclick="printDirect('{{ order.id }}', 'thermal', this)" class="w-8 h-8 flex items-center justify-center rounded-full bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white transition" title="طباعة حراري سريعة">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                                    </button>
-                                    <button onclick="printDirect('{{ order.id }}', 'a4', this)" class="w-8 h-8 flex items-center justify-center rounded-full bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-600 hover:text-white transition" title="طباعة A4 سريعة">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                                    </button>
-                                </div>
+                                 <!-- 3. Actions -->
+                                 <div class="flex gap-1 justify-center">
+                                     <!-- Edit Button -->
+                                     <a href="{% url 'pos_view' %}?order_id={{ order.id }}" class="w-8 h-8 flex items-center justify-center rounded-full bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-600 hover:text-white transition" title="تعديل الفاتورة">
+                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                     </a>
+                                     <!-- Delete Button -->
+                                     <button onclick="openDeleteModal('{{ order.id }}')" class="w-8 h-8 flex items-center justify-center rounded-full bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white transition" title="حذف الفاتورة">
+                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                     </button>
+                                 </div>
 
                             </div>
                         </td>
@@ -168,37 +352,105 @@
         const url = `/sales/invoice/${orderId}/?style=thermal`;
         const width = 450;
         const left = (screen.width / 2) - (width / 2);
-        window.open(url, 'ThermalPrint', `width=${width},height=700,left=${left},top=100,menubar=no,status=no`);
+        window.window.open(url, 'ThermalPrint', `width=${width},height=700,left=${left},top=100,menubar=no,status=no`);
     }
 
-    /** Direct Silent Print (Fast) via Server */
-    function printDirect(orderId, size, btn) {
-        // Visual feedback
-        const originalContent = btn.innerHTML;
-        btn.innerHTML = '<svg class="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M4 12a8 8 0 018-8"></path></svg>';
-        btn.disabled = true;
+    /** Delete Order Logic **/
+    let orderIdToDelete = null;
 
-        fetch(`/sales/invoice/print-direct/${orderId}/?size=${size}`)
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    // Success state
-                    btn.classList.replace('text-red-600', 'text-green-600');
-                    btn.classList.replace('bg-red-50', 'bg-green-50');
-                    btn.innerHTML = '✓';
-                } else {
-                    alert('خطأ: ' + data.message);
-                    btn.innerHTML = originalContent;
-                }
+    function openDeleteModal(orderId) {
+        orderIdToDelete = orderId;
+        document.getElementById('deleteReason').value = '';
+        document.getElementById('deleteError').classList.add('hidden');
+        document.getElementById('deleteOrderModal').classList.remove('hidden');
+        document.getElementById('deleteReason').focus();
+    }
+
+    function closeDeleteModal() {
+        document.getElementById('deleteOrderModal').classList.add('hidden');
+        orderIdToDelete = null;
+    }
+
+    function confirmDelete() {
+        const reason = document.getElementById('deleteReason').value.trim();
+        if (!reason) {
+            document.getElementById('deleteError').classList.remove('hidden');
+            return;
+        }
+
+        const btn = document.getElementById('confirmDeleteBtn');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="inline-block animate-spin mr-2">↻</span> جاري الحذف...';
+
+        fetch('/sales/api/delete-order/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({
+                order_id: orderIdToDelete,
+                reason: reason
             })
-            .catch(() => alert('فشل الاتصال'))
-            .finally(() => {
-                setTimeout(() => {
-                    btn.innerHTML = originalContent;
-                    btn.disabled = false;
-                    btn.classList.remove('text-green-600', 'bg-green-50');
-                }, 2000);
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'تم الحذف',
+                    text: data.message,
+                    confirmButtonText: 'تم'
+                }).then(() => {
+                    location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'خطأ',
+                    text: data.message,
+                    confirmButtonText: 'حسناً'
+                });
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        })
+        .catch(() => {
+            Swal.fire({
+                icon: 'error',
+                title: 'خطأ',
+                text: 'فشل الاتصال بالخادم'
             });
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        });
     }
 </script>
+
+<!-- Delete Order Modal -->
+<div id="deleteOrderModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 flex items-center justify-center p-4">
+    <div class="relative bg-white rounded-xl shadow-2xl max-w-md w-full p-6 animate__animated animate__fadeInDown animate__faster" dir="rtl">
+        <div class="mb-4 text-center">
+            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            </div>
+            <h3 class="text-xl font-bold text-gray-900">حذف الفاتورة</h3>
+            <p class="text-gray-500 mt-1">هل أنت متأكد من حذف هذه الفاتورة؟ سيتم عكس جميع الحركات المالية والمخزنية بشكل نهائي.</p>
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-1">سبب الحذف (مطلوب)</label>
+            <textarea id="deleteReason" rows="3" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-red-500 focus:ring-red-500 text-sm" placeholder="اكتب سبب الحذف هنا..."></textarea>
+            <p id="deleteError" class="text-red-500 text-xs mt-1 hidden font-bold">يرجى إدخال سبب الحذف</p>
+        </div>
+
+        <div class="flex gap-3 justify-center">
+            <button onclick="closeDeleteModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition text-sm font-medium">إلغاء</button>
+            <button id="confirmDeleteBtn" onclick="confirmDelete()" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition text-sm font-medium flex items-center gap-2">
+                <span>تأكيد الحذف النهائي</span>
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}

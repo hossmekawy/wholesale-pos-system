@@ -13,7 +13,7 @@ from products.models import Product, WarehouseStock, Warehouse, StockTransaction
 from crm.models import Customer
 from settings.models import SystemSetting
 from financial.models import Account, Transaction, DailyShift
-from sales.utils import get_or_create_active_shift
+from sales.utils import get_active_shift
 
 @login_required
 def shipping_dashboard(request):
@@ -194,7 +194,7 @@ def update_payment_info(request):
             
             # FINANCIAL INTEGRATION: If there is a positive difference, record it as a Sale
             if diff > 0:
-                current_shift = get_or_create_active_shift(request.user)
+                current_shift = get_active_shift()  # global, no auto-create
                 
                 # Map method to account
                 acc_type = 'CASH_DRAWER'

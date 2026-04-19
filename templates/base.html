@@ -5,43 +5,76 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}نظام الأقمشة{% endblock %}</title>
     
+    <!-- Dynamic Favicon from System Settings -->
+    <link rel="icon" type="image/png" href="/favicon.ico">
+    <link rel="shortcut icon" href="/favicon.ico">
+    
     <!-- Google Fonts: Cairo -->
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@200;300;400;600;700;800&display=swap" rel="stylesheet">
     
-    <!-- FontAwesome Icons (تمت الإضافة) -->
+    <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Chart.js (اختياري للرسوم البيانية مستقبلاً) -->
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
-        body {
-            font-family: 'Cairo', sans-serif;
+        body { font-family: 'Cairo', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        @keyframes fadeInLeft {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
         }
-        /* تحسين مظهر شريط التمرير */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1; 
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1; 
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8; 
-        }
+        .animate-fade-in-left { animation: fadeInLeft 0.4s ease-out; }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
 <body class="bg-gray-50 text-gray-800 antialiased selection:bg-teal-500 selection:text-white">
 
     <div class="flex h-screen overflow-hidden">
+        
+        <!-- Toasts Container -->
+        <div id="toast-container" class="fixed top-6 left-6 z-[9999] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="toast-item pointer-events-auto p-4 rounded-2xl border flex items-center gap-3 shadow-2xl animate-fade-in-left
+                        {% if message.tags == 'success' %} bg-white/90 backdrop-blur border-green-200 text-green-700
+                        {% elif message.tags == 'error' %} bg-white/90 backdrop-blur border-red-200 text-red-700
+                        {% elif message.tags == 'warning' %} bg-white/90 backdrop-blur border-orange-200 text-orange-700
+                        {% else %} bg-white/90 backdrop-blur border-blue-200 text-blue-700 {% endif %}">
+                        
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center
+                            {% if message.tags == 'success' %} bg-green-100 text-green-600
+                            {% elif message.tags == 'error' %} bg-red-100 text-red-600
+                            {% elif message.tags == 'warning' %} bg-orange-100 text-orange-600
+                            {% else %} bg-blue-100 text-blue-600 {% endif %}">
+                            {% if message.tags == 'success' %} <i class="fas fa-check"></i>
+                            {% elif message.tags == 'error' %} <i class="fas fa-times"></i>
+                            {% elif message.tags == 'warning' %} <i class="fas fa-exclamation"></i>
+                            {% else %} <i class="fas fa-info"></i> {% endif %}
+                        </div>
+                        
+                        <div class="flex-1">
+                            <h4 class="font-bold text-sm">{% if message.tags == 'success' %}تم بنجاح{% elif message.tags == 'error' %}خطأ في النظام{% else %}تنبيه{% endif %}</h4>
+                            <p class="text-xs opacity-80">{{ message }}</p>
+                        </div>
+
+                        <button onclick="this.parentElement.remove()" class="text-gray-400 hover:text-gray-600 transition">
+                            <i class="fas fa-times text-xs"></i>
+                        </button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        </div>
         
         <!-- Mobile Sidebar Overlay -->
         <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 z-40 hidden bg-gray-900/50 backdrop-blur-sm lg:hidden transition-opacity"></div>
@@ -57,50 +90,105 @@
 
             <!-- Main Content -->
             <main class="w-full grow p-6">
-                {% if messages %}
-                    <div class="mb-6 space-y-2">
-                        {% for message in messages %}
-                            <div class="p-4 rounded-xl border flex items-center gap-3 shadow-sm
-                                {% if message.tags == 'success' %} bg-green-50 border-green-200 text-green-700
-                                {% elif message.tags == 'error' %} bg-red-50 border-red-200 text-red-700
-                                {% elif message.tags == 'warning' %} bg-orange-50 border-orange-200 text-orange-700
-                                {% else %} bg-blue-50 border-blue-200 text-blue-700 {% endif %}">
-                                
-                                {% if message.tags == 'success' %} <i class="fas fa-check-circle text-lg"></i>
-                                {% elif message.tags == 'error' %} <i class="fas fa-times-circle text-lg"></i>
-                                {% elif message.tags == 'warning' %} <i class="fas fa-exclamation-triangle text-lg"></i>
-                                {% else %} <i class="fas fa-info-circle text-lg"></i> {% endif %}
-                                
-                                <span class="font-medium">{{ message }}</span>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-
-                {% block content %}
-                {% endblock %}
+                {% block content %}{% endblock %}
             </main>
-            
         </div>
     </div>
 
-    <!-- Mobile Menu Script -->
     <script>
+        // --- Global JS Error Tracking ---
+        window.onerror = function(message, source, lineno, colno, error) {
+            // Ignore common Audio/Interaction errors to reduce noise
+            if (message.includes("Audio activation failed") || 
+                message.includes("interaction needed") || 
+                message.includes("no supported sources")) {
+                return;
+            }
+
+            console.log("Capturing error for History...");
+            const errorData = {
+                message: message,
+                url: window.location.href,
+                type: 'Uncaught Error',
+                stack: error ? error.stack : `at ${source}:${lineno}:${colno}`
+            };
+            
+            fetch('/accounts/api/log-js-error/', {
+                method: 'POST',
+                body: JSON.stringify(errorData),
+                headers: { 'Content-Type': 'application/json' }
+            }).catch(e => console.error("Failed to log error to server:", e));
+        };
+
+        // Also capture unhandled promise rejections
+        window.onunhandledrejection = function(event) {
+            const message = event.reason ? event.reason.message : 'Unhandled Rejection';
+            if (message && (message.includes("Audio activation failed") || message.includes("interaction needed"))) return;
+
+            const errorData = {
+                message: message,
+                url: window.location.href,
+                type: 'Unhandled Rejection',
+                stack: event.reason ? event.reason.stack : ''
+            };
+            fetch('/accounts/api/log-js-error/', {
+                method: 'POST',
+                body: JSON.stringify(errorData),
+                headers: { 'Content-Type': 'application/json' }
+            }).catch(e => console.error("Failed to log promise rejection:", e));
+        };
+
+        // Capture console.error
+        const originalConsoleError = console.error;
+        console.error = function() {
+            const args = Array.from(arguments);
+            originalConsoleError.apply(console, args);
+            
+            const message = args.map(arg => typeof arg === 'object' ? JSON.stringify(arg) : arg).join(' ');
+            if (message.includes("Audio activation failed") || message.includes("interaction needed") || message.includes("no supported sources")) {
+                return;
+            }
+
+            const errorData = {
+                message: message,
+                url: window.location.href,
+                type: 'Console Error',
+                stack: new Error().stack
+            };
+            
+            // Avoid infinite loop if fetch fails
+            if (errorData.message.includes("Failed to log error to server")) return;
+
+            fetch('/accounts/api/log-js-error/', {
+                method: 'POST',
+                body: JSON.stringify(errorData),
+                headers: { 'Content-Type': 'application/json' }
+            }).catch(e => originalConsoleError("Failed to log console error:", e));
+        };
+
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebar-overlay');
-            
             sidebar.classList.toggle('translate-x-full');
-            sidebar.classList.toggle('shadow-xl');
-            
             if (overlay.classList.contains('hidden')) {
                 overlay.classList.remove('hidden');
-                setTimeout(() => overlay.classList.remove('opacity-0'), 10);
             } else {
-                overlay.classList.add('opacity-0');
-                setTimeout(() => overlay.classList.add('hidden'), 300);
+                overlay.classList.add('hidden');
             }
         }
+
+        // Auto-dismiss toasts
+        document.addEventListener('DOMContentLoaded', () => {
+            const toasts = document.querySelectorAll('.toast-item');
+            toasts.forEach((toast, index) => {
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateX(-20px)';
+                    toast.style.transition = 'all 0.5s ease';
+                    setTimeout(() => toast.remove(), 500);
+                }, 5000 + (index * 500));
+            });
+        });
     </script>
     
     {% block extra_scripts %}{% endblock %}

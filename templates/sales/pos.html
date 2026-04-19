@@ -1,10 +1,22 @@
-﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 {% load static %}
 
 {% block title %}{{ title }}{% endblock %}
 
 {% block content %}
 <div class="flex flex-col h-[calc(100vh-120px)] overflow-hidden">
+
+    {% if editing_order %}
+    <!-- Compact Edit Mode Banner -->
+    <div class="bg-amber-500 text-white border-l-4 border-amber-700 h-[44px] shrink-0 flex items-center justify-between px-4 sticky top-0 z-[60] shadow-md">
+        <div class="flex items-center gap-2 text-sm font-bold">
+            <span>✏️ وضع التعديل النشط — فاتورة رقم #{{ editing_order.id }}</span>
+        </div>
+        <a href="{% url 'pos_view' %}" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1">
+            إلغاء التعديل والخروج <i class="fa-solid fa-xmark"></i>
+        </a>
+    </div>
+    {% endif %}
 
     <!-- Top Bar: Shift Info & Warehouse Selection -->
     <div class="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mb-3 flex flex-col xl:flex-row justify-between items-center gap-4">
@@ -100,22 +112,24 @@
                             </div>
                         </div>
                         {% endfor %}
-                        <div id="noResultsMsg" class="hidden p-3 text-center border-t border-gray-100 bg-gray-50">
-                            <p class="text-xs text-gray-500 mb-2">لا يوجد عميل بهذا الاسم</p>
-                            <button onclick="openModal()"
-                                class="w-full py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 text-xs flex justify-center items-center gap-1 transition shadow-sm">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M12 4v16m8-8H4"></path>
-                                </svg>
-                                إضافة عميل جديد
-                            </button>
+                        <div id="noResultsMsg" class="hidden p-4 text-center border-t border-gray-100 bg-gray-50">
+                            <div class="flex flex-col items-center gap-2">
+                                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
+                                    <i class="fa-solid fa-magnifying-glass text-gray-300"></i>
+                                </div>
+                                <p class="text-xs text-gray-500">لا توجد نتائج لـ "<span id="searchQueryDisplay" class="font-bold text-gray-800"></span>"</p>
+                                <button onclick="openModal(document.getElementById('customerSearchInput').value)"
+                                    class="mt-1 w-full py-2.5 bg-teal-600 text-white rounded-xl font-black hover:bg-teal-700 text-sm flex justify-center items-center gap-2 transition-all shadow-sm active:scale-95">
+                                    <i class="fa-solid fa-user-plus text-xs"></i>
+                                    إضافة عميل جديد بهذا الاسم
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Quick Add Customer Button -->
+            <!-- Quick Add Customer & Transfer Buttons -->
             <div class="mt-5 flex gap-2 shrink-0">
                 <button onclick="openModal()"
                     class="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
@@ -123,6 +137,17 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                     </svg>
                     <span class="hidden sm:inline">عميل جديد</span>
+                </button>
+                <button onclick="openTransferModal()"
+                    class="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
+                    <i class="fa-solid fa-right-left"></i>
+                    <span class="hidden sm:inline">تحويل مخزون</span>
+                </button>
+                <button onclick="openBulkMovementModal()"
+                    id="bulkMovBtn"
+                    class="px-3 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span class="hidden sm:inline">حركات المخزون</span>
                 </button>
             </div>
         </div>
@@ -156,7 +181,7 @@
     </div>
 
     <!-- Main POS Layout: Grid -->
-    <div class="flex flex-col md:flex-row gap-3 h-full overflow-hidden">
+    <div class="flex flex-col md:flex-row gap-3 flex-1 min-h-0 overflow-hidden">
 
         <!-- Right Side: Products Grid (Takes remaining space instead of fixed percentage) -->
         <div class="flex-1 w-full min-w-0 flex flex-col gap-3 h-full overflow-hidden order-2 md:order-1">
@@ -244,7 +269,7 @@
         </div>
 
         <!-- Left Side: Advanced Sidebar (Cart & Calculator) -->
-        <div class="w-full md:w-[350px] lg:w-[380px] bg-white rounded-lg shadow-xl border border-gray-200 flex flex-col h-full overflow-hidden order-1 md:order-2 shrink-0">
+        <div class="cart-sidebar w-full md:w-[350px] lg:w-[380px] bg-white rounded-lg shadow-xl border border-gray-200 flex flex-col h-full overflow-hidden order-1 md:order-2 shrink-0">
             <!-- Header -->
             <div class="p-3 bg-gray-800 text-white flex justify-between items-center shadow-md shrink-0">
                 <h2 class="font-bold text-sm flex items-center gap-2">
@@ -263,63 +288,56 @@
             </div>
 
             <!-- Financial Calculator Section -->
-            <div
-                class="bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-10 text-sm shrink-0">
-
-                <!-- Main Calculations -->
-                <div class="p-3 space-y-2 bg-gray-50">
-                    <!-- Subtotal -->
-                    <div class="flex justify-between items-center text-gray-600">
+            <!-- Financial Summary Section (REDESIGNED) -->
+            <div class="bg-white border-t border-gray-200 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.05)] z-20 shrink-0">
+                <!-- Detailed Summary Bar -->
+                <div class="p-4 space-y-2 bg-gray-50/50">
+                    <div class="flex justify-between items-center text-xs text-gray-400 font-bold">
                         <span>المجموع الفرعي:</span>
-                        <span id="subtotalDisplay" class="font-bold text-gray-800">0.00</span>
+                        <span id="subtotalDisplay">0.00</span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-teal-600 flex items-center gap-1 cursor-pointer hover:bg-teal-50 px-1 rounded transition-colors" onclick="openDetailsModal()">
+                            <i class="fa-solid fa-tag text-[9px]"></i> الخصم: <i class="fa-solid fa-pen text-[8px] opacity-50"></i>
+                        </span>
+                        <span class="text-xs font-bold text-teal-700">− <span id="discountDisplaySummary">0.00</span></span>
                     </div>
 
-                    <!-- Discount & Delivery Row -->
-                    <div class="grid grid-cols-2 gap-2">
-                        <div class="relative">
-                            <label
-                                class="absolute -top-1.5 right-2 bg-gray-50 px-1 text-[10px] text-gray-500">خصم</label>
-                            <input type="number" id="discountInput" value="0" min="0" oninput="calculateTotals()"
-                                class="w-full p-1.5 border border-gray-300 rounded text-center focus:border-teal-500 text-red-600 font-bold outline-none">
-                        </div>
-                        <div class="relative">
-                            <label
-                                class="absolute -top-1.5 right-2 bg-gray-50 px-1 text-[10px] text-gray-500">توصيل</label>
-                            <input type="number" id="deliveryInput" value="0" min="0" oninput="calculateTotals()"
-                                class="w-full p-1.5 border border-gray-300 rounded text-center focus:border-teal-500 text-blue-600 font-bold outline-none">
-                        </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-blue-600 flex items-center gap-1 cursor-pointer hover:bg-blue-50 px-1 rounded transition-colors" onclick="openDetailsModal()">
+                            <i class="fa-solid fa-truck text-[9px]"></i> التوصيل: <i class="fa-solid fa-pen text-[8px] opacity-50"></i>
+                        </span>
+                        <span class="text-xs font-bold text-blue-700">+ <span id="deliveryDisplaySummary">0.00</span></span>
                     </div>
                 </div>
 
-                <!-- Grand Total -->
-                <div class="bg-gray-800 text-white p-2 flex justify-between items-center px-4">
-                    <span class="font-bold text-sm">الإجمالي النهائي:</span>
-                    <span id="grandTotalDisplay" class="text-2xl font-mono font-bold text-teal-400">0.00</span>
+                <!-- Grand Total Display (Primary Action Trigger) -->
+                <div class="bg-gray-900 text-white p-4 flex justify-between items-center px-6 cursor-pointer hover:bg-black transition-all group active:scale-[0.98]" onclick="openDetailsModal()">
+                    <div class="flex flex-col">
+                        <span class="text-[10px] text-gray-400 font-black uppercase tracking-widest">الإجمالي النهائي</span>
+                        <span class="text-[10px] text-teal-400 font-bold" id="discountTypeLabelSummary">خصم ثابت</span>
+                    </div>
+                    <div class="text-3xl font-black font-mono text-teal-400">
+                        <span id="grandTotalDisplay">0.00</span>
+                        <span class="text-xs text-gray-500 uppercase">Eg</span>
+                    </div>
                 </div>
 
-                <!-- Action Buttons -->
-                <div class="p-3 bg-white">
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="clearCart()"
-                            class="py-3 bg-red-100 text-red-600 rounded font-bold text-sm hover:bg-red-200 shadow flex justify-center gap-1">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
-                                </path>
-                            </svg>
-                            إلغاء
-                        </button>
-                        <button onclick="openPaymentModal()"
-                            class="py-3 bg-teal-600 text-white rounded font-bold text-sm hover:bg-teal-700 shadow flex justify-center gap-1"
-                            title="اختصار F9">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z">
-                                </path>
-                            </svg>
-                            دفع (F9)
-                        </button>
-                    </div>
+                <!-- Final Actions -->
+                <div class="p-3 bg-white grid grid-cols-2 gap-2">
+                    <button onclick="openPaymentModal()" class="py-4 bg-teal-600 hover:bg-teal-700 text-white rounded-2xl font-black text-sm shadow-lg shadow-teal-100 flex justify-center items-center gap-2 transition-all active:scale-95">
+                        <i class="fa-solid fa-cash-register"></i> دفع (F9)
+                    </button>
+                    <button onclick="clearCart()" class="py-4 bg-red-50 text-red-600 border border-red-100 rounded-2xl font-bold text-sm hover:bg-red-100 transition-all active:scale-95">
+                        إلغاء
+                    </button>
+                    <button onclick="saveDraftAjax()" class="py-3 bg-blue-50 text-blue-700 border border-blue-100 rounded-2xl font-bold text-sm hover:bg-blue-100 transition-all active:scale-95">
+                        حفظ مسودة
+                    </button>
+                    <button onclick="openDraftsModal()" class="py-3 bg-purple-50 text-purple-700 border border-purple-100 rounded-2xl font-bold text-sm hover:bg-purple-100 transition-all active:scale-95">
+                        المسودات
+                    </button>
                 </div>
             </div>
         </div>
@@ -483,22 +501,269 @@
     </div>
 </div>
 
+<!-- Drafts Manager Modal -->
+<div id="draftsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-[70]">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden">
+        <div class="p-4 bg-purple-700 text-white flex justify-between items-center">
+            <h3 class="font-bold">المسودات المحفوظة</h3>
+            <button onclick="closeDraftsModal()" class="hover:text-gray-200">✕</button>
+        </div>
+        <div class="p-4 border-b border-gray-100">
+            <button onclick="saveDraftAjax()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700">
+                حفظ السلة الحالية كمسودة
+            </button>
+        </div>
+        <div id="draftsListContainer" class="p-4 space-y-3 max-h-[60vh] overflow-y-auto"></div>
+    </div>
+</div>
+
+<!-- Draft Print Modal -->
+<div id="draftPrintModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-[75]">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="p-4 bg-gray-900 text-white flex justify-between items-center">
+            <h3 class="font-bold">خيارات طباعة المسودة</h3>
+            <button onclick="closeDraftPrintModal()" class="hover:text-gray-200">✕</button>
+        </div>
+        <div class="p-5 space-y-3">
+            <button onclick="printDraftByStyle('thermal')" class="w-full py-3 bg-teal-50 text-teal-700 border border-teal-100 rounded-lg font-bold">Thermal (80mm)</button>
+            <button onclick="printDraftByStyle('a4')" class="w-full py-3 bg-blue-50 text-blue-700 border border-blue-100 rounded-lg font-bold">A4</button>
+            <button onclick="printDraftByStyle('a5')" class="w-full py-3 bg-purple-50 text-purple-700 border border-purple-100 rounded-lg font-bold">A5</button>
+        </div>
+    </div>
+</div>
+
 <!-- Toast -->
 <div id="toast"
     class="fixed bottom-5 left-5 bg-gray-800 text-white px-4 py-2 rounded shadow-lg transform translate-y-20 opacity-0 transition-all z-50 text-sm font-bold">
 </div>
 
+<!-- Bulk Stock Transfer Modal -->
+<div id="transferModal" class="fixed inset-0 z-50 hidden bg-black bg-opacity-70 flex items-center justify-center backdrop-blur-md transition-all duration-300">
+    <div class="bg-white w-full max-w-5xl rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden m-4 transform transition-all scale-100">
+        <!-- Header -->
+        <div class="p-6 bg-purple-700 text-white flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3">
+                <i class="fa-solid fa-right-left text-2xl"></i>
+                <div>
+                    <h3 class="font-black text-xl">تحويل مخزون بين المخازن</h3>
+                    <p class="text-purple-200 text-xs">قم بنقل المنتجات بين المخازن بسرعة وسهولة</p>
+                </div>
+            </div>
+            <button onclick="closeTransferModal()" class="text-purple-200 hover:text-white transition">
+                <i class="fa-solid fa-times text-2xl"></i>
+            </button>
+        </div>
+
+        <!-- Table Area -->
+        <div class="flex-1 overflow-auto p-6">
+            <table class="w-full text-right border-collapse">
+                <thead>
+                    <tr class="text-gray-500 text-xs uppercase tracking-wider border-b-2 border-gray-100">
+                        <th class="py-3 px-2 w-12 text-center">#</th>
+                        <th class="py-3 px-2">المنتج</th>
+                        <th class="py-3 px-2 w-48">من مخزن</th>
+                        <th class="py-3 px-2 w-48">إلى مخزن</th>
+                        <th class="py-3 px-2 w-28 text-center">الكمية</th>
+                        <th class="py-3 px-2 w-28 text-center text-blue-600">المتاح</th>
+                        <th class="py-3 px-2 min-w-[150px]">ملاحظات</th>
+                        <th class="py-3 px-2 w-10"></th>
+                    </tr>
+                </thead>
+                <tbody id="transferTableBody" class="divide-y divide-gray-50">
+                    <!-- Dynamic rows injected here -->
+                </tbody>
+            </table>
+
+            <!-- Empty State -->
+            <div id="transferEmptyState" class="hidden py-20 text-center text-gray-400">
+                <i class="fa-solid fa-box-open text-5xl mb-4 opacity-20"></i>
+                <p>لا توجد أسطر تحويل. انقر على الزر أدناه للبدء.</p>
+            </div>
+        </div>
+
+        <!-- Call to Action Footer -->
+        <div class="p-6 bg-gray-50 border-t border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+            <button onclick="addTransferRow()" class="px-6 py-3 bg-white border-2 border-dashed border-purple-300 text-purple-600 rounded-2xl hover:bg-purple-50 transition-all font-bold flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i> إضافة سطر جديد
+            </button>
+            <div class="flex gap-3">
+                <button onclick="closeTransferModal()" class="px-6 py-3 text-gray-500 font-bold hover:bg-gray-200 rounded-2xl transition">إلغاء</button>
+                <button onclick="executeTransfer()" id="executeTransferBtn" class="px-10 py-3 bg-purple-600 text-white rounded-2xl font-black hover:bg-purple-700 shadow-xl shadow-purple-100 flex items-center gap-2 transition active:scale-95">
+                    <i class="fa-solid fa-check-double"></i> تنفيذ التحويل
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Reusable Product Picker Modal -->
+<div id="productPickerModal" style="z-index: 9999;" class="fixed inset-0 hidden overflow-hidden backdrop-blur-sm bg-gray-900/60 transition-all duration-300 opacity-0">
+    <div class="flex items-center justify-center min-h-screen px-4 py-6">
+        <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl flex flex-col max-h-[85vh] transform transition-all duration-300 scale-95 opacity-0" id="pickerContainer">
+            <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-10 rounded-t-3xl">
+                <div>
+                    <h3 class="text-xl font-black text-gray-900">اختيار منتج</h3>
+                    <p class="text-sm text-gray-400">ابحث عن الصنف المطلوب تحويله</p>
+                </div>
+                <button onclick="closePicker()" class="p-2 text-gray-300 hover:text-gray-600 transition">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6 bg-gray-50">
+                <div class="relative">
+                    <input type="text" id="modalSearchInput" oninput="modalSearch(this.value)" 
+                           placeholder="ابحث بالاسم أو الكود (SKU)..." 
+                           class="w-full px-6 py-4 pr-12 text-lg bg-white border border-gray-200 rounded-2xl shadow-sm focus:ring-4 focus:ring-purple-100 focus:border-purple-500 outline-none transition-all">
+                    <i class="fa-solid fa-search absolute right-5 top-1/2 -translate-y-1/2 text-gray-300 text-lg"></i>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-2" id="modalResults">
+                <!-- Results injected here -->
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    // ============================================================
+    // GLOBAL STATE — ALL variables declared here, before functions
+    // ============================================================
+    const editingOrderData = {{ editing_order_json|default:"null"|safe }};
     let cart = [];
     let currentPriceType = 'retail';
     let receivedChanged = false;
     let selectedCustomerAddress = ''; // Store address for validation
 
+    // Order Details State
+    let discountType = 'fixed'; // 'fixed' or 'percent'
+    let discountValue = 0;
+    let deliveryCost = 0;
+    let orderNotes = '';
+    let linkedDraftId = null;
+    let selectedDraftForPrint = null;
+    let autoDraftInProgress = false;
+    const AUTO_DRAFT_NOTICE_KEY = 'pos_auto_draft_notice';
+
+    // Transfer Modal State
+    let transferItems = [];
+    let currentTransferRowId = null;
+
+    function openDetailsModal() {
+        const dModal = document.getElementById('detailsModal');
+        const dInput = document.getElementById('discountInputModal');
+        const deInput = document.getElementById('deliveryInputModal');
+        const oNotes = document.getElementById('orderNotesModal');
+
+        if (!dModal || !dInput || !deInput || !oNotes) {
+            console.error("Details modal elements not found");
+            return;
+        }
+
+        // Pre-fill modal with current state
+        dInput.value = discountValue;
+        deInput.value = deliveryCost;
+        oNotes.value = orderNotes;
+        
+        setDiscountType(discountType); // Update UI buttons
+        updateModalLivePreview();
+        if (oNotes) {
+            const counter = document.getElementById('notesCounter');
+            if (counter) counter.innerText = oNotes.value.length + '/500';
+        }
+        dropdownList.classList.add('hidden'); // Ensure dropdown closes
+        dModal.classList.remove('hidden');
+    }
+
+    function closeDetailsModal() {
+        document.getElementById('detailsModal').classList.add('hidden');
+    }
+
+    function setDiscountType(type) {
+        discountType = type;
+        const fixedBtn = document.getElementById('discountTypeFixed');
+        const percentBtn = document.getElementById('discountTypePercent');
+        const suffix = document.getElementById('discountSuffix');
+        const input = document.getElementById('discountInputModal');
+
+        // Note: We don't want to clear the value if it's the very first load
+        // But the requirement says: "When switching type, clear the input value and refocus it automatically"
+        // So we can clear it and refocus.
+        
+        if (document.activeElement === fixedBtn || document.activeElement === percentBtn) {
+            input.value = ''; 
+            input.focus();
+        }
+
+        if (type === 'fixed') {
+            fixedBtn.className = 'relative z-10 flex-1 py-3 text-sm font-black rounded-xl transition-all duration-300 text-teal-700 bg-white shadow-md';
+            percentBtn.className = 'relative z-10 flex-1 py-3 text-sm font-black rounded-xl transition-all duration-300 text-gray-500 hover:text-gray-700';
+            suffix.innerText = 'ج.م';
+        } else {
+            percentBtn.className = 'relative z-10 flex-1 py-3 text-sm font-black rounded-xl transition-all duration-300 text-teal-700 bg-white shadow-md';
+            fixedBtn.className = 'relative z-10 flex-1 py-3 text-sm font-black rounded-xl transition-all duration-300 text-gray-500 hover:text-gray-700';
+            suffix.innerText = '%';
+        }
+        updateModalLivePreview();
+    }
+
+    function updateModalLivePreview() {
+        const discountInput = parseFloat(document.getElementById('discountInputModal').value) || 0;
+        const deliveryInput = parseFloat(document.getElementById('deliveryInputModal').value) || 0;
+        const subtotalText = document.getElementById('subtotalDisplay').innerText;
+        const subtotal = parseFloat(subtotalText.replace(/[^\d.]/g, '')) || 0;
+
+        let actualDiscountValue = 0;
+        if (discountType === 'percent') {
+            actualDiscountValue = subtotal * (discountInput / 100);
+        } else {
+            actualDiscountValue = discountInput;
+        }
+
+        // Show warning if discount is too big
+        const warningEl = document.getElementById('discountWarning');
+        if (warningEl) {
+            if (actualDiscountValue > subtotal && subtotal > 0) {
+                warningEl.classList.remove('hidden');
+            } else {
+                warningEl.classList.add('hidden');
+            }
+        }
+
+        const finalTotal = subtotal - actualDiscountValue + deliveryInput;
+
+        // Update Summary displays safely if they exist
+        const modalSubtotalEl = document.getElementById('modalLiveSubtotal');
+        if (modalSubtotalEl) {
+            modalSubtotalEl.innerText = subtotal.toFixed(2) + ' ج.م';
+            document.getElementById('modalLiveDiscount').innerText = '- ' + actualDiscountValue.toFixed(2);
+            document.getElementById('modalLiveDelivery').innerText = '+ ' + deliveryInput.toFixed(2);
+            document.getElementById('modalLiveTotal').innerText = Math.max(0, finalTotal).toFixed(2);
+        }
+    }
+    function applyDetails() {
+        discountValue = parseFloat(document.getElementById('discountInputModal').value) || 0;
+        deliveryCost = parseFloat(document.getElementById('deliveryInputModal').value) || 0;
+        orderNotes = document.getElementById('orderNotesModal').value;
+        
+        calculateTotals();
+        closeDetailsModal();
+        showToast('تم تحديث تفاصيل الطلب');
+    }
+
     // Store current warehouse name for cart display
-    const activeWarehouseName = "{{ active_warehouse.name|default:'غير محدد' }}";
+    const activeWarehouseName = "{{ active_warehouse.name|default:'غير محدد'|escapejs }}";
 
     // --- Shortcuts (NEW) ---
     document.addEventListener('keydown', function (e) {
+        // Escape: Close Details Modal
+        if (e.key === 'Escape') {
+            const detailsModal = document.getElementById('detailsModal');
+            if (detailsModal && !detailsModal.classList.contains('hidden')) {
+                closeDetailsModal();
+                return;
+            }
+        }
+
         // F2: Focus Product Search
         if (e.key === 'F2') {
             e.preventDefault();
@@ -516,12 +781,16 @@
                 openPaymentModal();
             }
         }
-        // Escape: Close Modal
+        // Escape: Close Modal or Dropdown
         if (e.key === 'Escape') {
-            if (!document.getElementById('paymentModal').classList.contains('hidden')) {
+            if (!dropdownList.classList.contains('hidden')) {
+                dropdownList.classList.add('hidden');
+            } else if (!document.getElementById('paymentModal').classList.contains('hidden')) {
                 closePaymentModal();
             } else if (!document.getElementById('addCustomerModal').classList.contains('hidden')) {
                 closeModal();
+            } else if (!document.getElementById('detailsModal').classList.contains('hidden')) {
+                closeDetailsModal();
             }
         }
 
@@ -546,7 +815,7 @@
         if (cart.length > 0) {
             if (!confirm('تغيير المخزن سيقوم بإفراغ السلة الحالية. هل أنت متأكد؟')) {
                 // Revert selection if user cancels
-                document.getElementById('warehouseSelect').value = '{{ active_warehouse.id }}';
+                document.getElementById('warehouseSelect').value = '{{ active_warehouse.id|default:"" }}';
                 return;
             }
         }
@@ -580,6 +849,7 @@
                 opt.style.display = 'none';
             }
         });
+        document.getElementById('searchQueryDisplay').innerText = filter;
         document.getElementById('noResultsMsg').style.display = hasResults ? 'none' : 'block';
         dropdownList.classList.remove('hidden');
     });
@@ -684,38 +954,48 @@
         let count = 0;
 
         cart.forEach(item => {
-            subtotal += item.price * item.quantity;
+            const rowTotal = item.price * item.quantity;
+            subtotal += rowTotal;
             count += item.quantity;
             container.innerHTML += `
-                <div class="bg-white p-2 rounded border border-gray-100 flex justify-between items-center group">
-                    <div class="flex-1">
-                        <div class="font-bold text-gray-800 text-xs truncate w-24 mb-1">${item.name}</div>
-                        <!-- Warehouse Visual Indicator -->
-                        <div class="text-[9px] text-gray-400 mb-1 flex items-center gap-1">
-                            <i class="fa-solid fa-warehouse text-blue-400"></i> ${activeWarehouseName}
+                <div class="cart-item bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-3 transition-all hover:border-teal-500 mb-2">
+                    <!-- Top: Name & Delete -->
+                    <div class="flex justify-between items-start gap-2">
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-800 text-xs truncate" title="${item.name}">${item.name}</h3>
+                            <div class="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
+                                <i class="fa-solid fa-warehouse text-blue-300"></i> ${activeWarehouseName}
+                            </div>
                         </div>
-                        <!-- Price Input (Editable) -->
-                        <div class="flex items-center gap-1">
-                            <input type="number" step="0.5" value="${item.price}" 
-                                   onchange="updateItemPrice(${item.id}, this.value)"
-                                   class="w-16 py-0.5 px-1 text-[10px] border border-gray-300 rounded text-center focus:ring-1 focus:ring-teal-500 outline-none bg-gray-50 focus:bg-white transition-colors font-mono font-bold text-gray-700"
-                                   onclick="this.select()">
-                            <span class="text-[9px] text-gray-400">ج.م</span>
-                        </div>
+                        <button onclick="removeFromCart(${item.id})" class="text-gray-300 hover:text-red-500 transition-colors p-1" title="حذف">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
                     </div>
-                    
-                    <div class="flex flex-col items-end gap-1">
-                        <div class="font-bold text-teal-600 text-xs">${(item.price * item.quantity).toFixed(2)}</div>
-                        
-                        <div class="flex items-center gap-1 bg-gray-50 rounded p-0.5">
-                            <button onclick="updateQty(${item.id}, -1)" class="w-6 h-6 bg-white border border-gray-200 text-red-600 rounded hover:bg-red-50 flex items-center justify-center font-bold shadow-sm">-</button>
-                            
+
+                    <!-- Bottom: Qty & Price -->
+                    <div class="flex justify-between items-center bg-gray-50 p-2 rounded-lg border border-gray-100">
+                        <!-- Qty Controls -->
+                        <div class="flex items-center gap-1 bg-white border border-gray-200 rounded-lg p-0.5 shadow-sm">
+                            <button onclick="updateQty(${item.id}, -1)" class="w-7 h-7 text-red-600 hover:bg-red-50 rounded-md flex items-center justify-center font-bold transition-all active:scale-90">-</button>
                             <input type="number" step="1" min="1" value="${item.quantity}" 
                                    onchange="updateItemQty(${item.id}, this.value)"
-                                   class="w-14 h-6 text-center text-xs border border-gray-200 rounded bg-white focus:ring-1 focus:ring-teal-500 outline-none font-bold text-gray-700"
+                                   class="w-10 h-7 text-center text-xs border-none bg-transparent outline-none font-bold text-gray-700"
                                    onclick="this.select()">
-                                   
-                            <button onclick="updateQty(${item.id}, 1)" class="w-6 h-6 bg-white border border-gray-200 text-green-600 rounded hover:bg-green-50 flex items-center justify-center font-bold shadow-sm">+</button>
+                            <button onclick="updateQty(${item.id}, 1)" class="w-7 h-7 text-green-600 hover:bg-green-50 rounded-md flex items-center justify-center font-bold transition-all active:scale-90">+</button>
+                        </div>
+
+                        <!-- Price Info -->
+                        <div class="text-left flex flex-col items-end">
+                            <div class="flex items-center gap-1 mb-0.5">
+                                <span class="text-[10px] text-gray-400">سعر:</span>
+                                <input type="number" step="0.5" value="${item.price}" 
+                                       onchange="updateItemPrice(${item.id}, this.value)"
+                                       class="w-14 py-0 px-1 text-[11px] border-b border-gray-200 bg-transparent text-right focus:border-teal-500 outline-none font-bold text-gray-600"
+                                       onclick="this.select()">
+                            </div>
+                            <div class="font-bold text-teal-600 text-sm">
+                                ${rowTotal.toFixed(2)} <span class="text-[10px]">ج.م</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -730,12 +1010,20 @@
         calculateTotals(subtotal);
     }
 
+    function removeFromCart(id) {
+        cart = cart.filter(i => i.id !== id);
+        renderCart();
+    }
+
     function updateQty(id, change) {
         const item = cart.find(i => i.id === id);
         if (item) {
             item.quantity += change;
-            if (item.quantity <= 0) cart = cart.filter(i => i.id !== id);
-            renderCart();
+            if (item.quantity <= 0) {
+                removeFromCart(id);
+            } else {
+                renderCart();
+            }
         }
     }
 
@@ -765,16 +1053,7 @@
 
     // --- Online Toggle Logic ---
     function toggleOnlineMode() {
-        const isOnline = document.getElementById('isOnlineOrder').checked;
-        const deliveryInput = document.getElementById('deliveryInput');
-
-        if (isOnline) {
-            // Optional: highlight delivery field or set a default
-            deliveryInput.classList.add('ring-2', 'ring-blue-200');
-        } else {
-            deliveryInput.classList.remove('ring-2', 'ring-blue-200');
-            deliveryInput.value = 0;
-        }
+        // deliveryInput was removed — delivery cost is now managed via the Details Modal
         calculateTotals();
     }
 
@@ -782,17 +1061,24 @@
     function calculateTotals(passedSubtotal = null) {
         let subtotal = passedSubtotal;
         if (subtotal === null) {
-            subtotal = parseFloat(document.getElementById('subtotalDisplay').innerText);
+            subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+            document.getElementById('subtotalDisplay').innerText = subtotal.toFixed(2);
         }
 
-        const discount = parseFloat(document.getElementById('discountInput').value) || 0;
-        const delivery = parseFloat(document.getElementById('deliveryInput').value) || 0;
+        let appliedDiscount = 0;
+        if (discountType === 'percent') {
+            appliedDiscount = subtotal * (discountValue / 100);
+            document.getElementById('discountTypeLabelSummary').innerText = `خصم (${discountValue}%)`;
+        } else {
+            appliedDiscount = discountValue;
+            document.getElementById('discountTypeLabelSummary').innerText = 'خصم ثابت';
+        }
 
-        // Removed Tailoring Cost calculation
-
-        let total = subtotal - discount + delivery;
+        let total = subtotal - appliedDiscount + deliveryCost;
         if (total < 0) total = 0;
 
+        document.getElementById('discountDisplaySummary').innerText = appliedDiscount.toFixed(2);
+        document.getElementById('deliveryDisplaySummary').innerText = deliveryCost.toFixed(2);
         document.getElementById('grandTotalDisplay').innerText = total.toFixed(2);
     }
 
@@ -804,6 +1090,7 @@
 
     // --- Payment Logic (Modal) ---
     function openPaymentModal() {
+        dropdownList.classList.add('hidden'); // Ensure dropdown closes
         if (cart.length === 0) {
             showToast('السلة فارغة!', true);
             return;
@@ -917,8 +1204,10 @@
             warehouse_id: warehouseId, // Send Warehouse ID
             customer_id: customerId,
             items: cart.map(i => ({ id: i.id, quantity: i.quantity, price: i.price, name: i.name })),
-            discount: document.getElementById('discountInput').value || 0,
-            delivery_cost: document.getElementById('deliveryInput').value || 0,
+            discount: discountValue,
+            discount_type: discountType,
+            delivery_cost: deliveryCost,
+            notes: orderNotes,
 
             // Payment info from modal
             cash_paid: cash,
@@ -927,10 +1216,14 @@
 
             // Flags
             is_online: isOnline,
+            order_id: (editingOrderData && editingOrderData.id) ? editingOrderData.id : null,
+            linked_draft_id: linkedDraftId,
         };
 
-        // Use 'submit_order_ajax' to match the URL pattern name in urls.py
-        fetch('{% url "submit_order_ajax" %}', {
+        const url = (editingOrderData && editingOrderData.id) ? '{% url "edit_order_ajax" %}' : '{% url "submit_order_ajax" %}';
+
+        // Use the determined URL
+        fetch(url, {
             method: 'POST',
             body: JSON.stringify(data),
             headers: {
@@ -967,18 +1260,237 @@
 
     // --- Reset Function ---
     function resetPos() {
+        // Reset cart
         cart = [];
-        renderCart();
 
-        // Reset Inputs
-        document.getElementById('discountInput').value = 0;
-        document.getElementById('deliveryInput').value = 0;
-        document.getElementById('grandTotalDisplay').innerText = '0.00';
+        // Reset order detail state variables (discount/delivery managed via Details Modal)
+        discountValue = 0;
+        discountType = 'fixed';
+        deliveryCost = 0;
+        orderNotes = '';
+        linkedDraftId = null;
+
+        // Reset online toggle
         document.getElementById('isOnlineOrder').checked = false;
-        toggleOnlineMode();
+
+        // Reset totals display
+        document.getElementById('grandTotalDisplay').innerText = '0.00';
+        document.getElementById('subtotalDisplay').innerText = '0.00';
+        document.getElementById('discountDisplaySummary').innerText = '0.00';
+        document.getElementById('deliveryDisplaySummary').innerText = '0.00';
+        document.getElementById('discountTypeLabelSummary').innerText = 'خصم ثابت';
+
+        // Re-render empty cart
+        renderCart();
 
         // Reset Customer
         selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+    }
+
+    // --- Drafts ---
+    function buildDraftPayload() {
+        return {
+            draft_id: linkedDraftId,
+            customer_id: document.getElementById('customerSelect').value || null,
+            warehouse_id: document.getElementById('warehouseSelect').value,
+            delivery_cost: deliveryCost,
+            discount: discountValue,
+            notes: orderNotes,
+            items: cart.map(i => ({
+                id: i.id,
+                name: i.name,
+                quantity: i.quantity,
+                price: i.price,
+                discount: i.discount || 0
+            }))
+        };
+    }
+
+    function openDraftsModal() {
+        const modal = document.getElementById('draftsModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        loadDraftsAjax();
+    }
+
+    function closeDraftsModal() {
+        const modal = document.getElementById('draftsModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function saveDraftAjax() {
+        if (cart.length === 0) {
+            showToast('السلة فارغة!', true);
+            return;
+        }
+        fetch('{% url "save_draft_ajax" %}', {
+            method: 'POST',
+            body: JSON.stringify(buildDraftPayload()),
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    showToast('تم حفظ المسودة بنجاح');
+                    linkedDraftId = null;
+                    resetPos();
+                    loadDraftsAjax();
+                } else {
+                    showToast(res.message || 'تعذر حفظ المسودة', true);
+                }
+            });
+    }
+
+    function autoSaveDraftOnLeave() {
+        if (autoDraftInProgress || cart.length === 0) return;
+
+        const warehouseId = document.getElementById('warehouseSelect')?.value;
+        if (!warehouseId) return;
+
+        autoDraftInProgress = true;
+        const payload = buildDraftPayload();
+
+        try {
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+            const sent = navigator.sendBeacon('{% url "save_draft_ajax" %}', blob);
+            if (sent) {
+                sessionStorage.setItem(AUTO_DRAFT_NOTICE_KEY, '1');
+                return;
+            }
+        } catch (err) {
+            console.warn('sendBeacon auto draft failed:', err);
+        }
+
+        fetch('{% url "save_draft_ajax" %}', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            keepalive: true
+        }).then(() => {
+            sessionStorage.setItem(AUTO_DRAFT_NOTICE_KEY, '1');
+        }).catch(() => {
+            // Ignore errors while leaving page
+        });
+    }
+
+    function loadDraftsAjax() {
+        fetch('{% url "list_drafts_ajax" %}')
+            .then(r => r.json())
+            .then(res => {
+                const container = document.getElementById('draftsListContainer');
+                container.innerHTML = '';
+                if (res.status !== 'success' || !res.drafts || res.drafts.length === 0) {
+                    container.innerHTML = '<div class="text-center text-gray-400 py-8">لا توجد مسودات محفوظة</div>';
+                    return;
+                }
+                res.drafts.forEach(d => {
+                    container.innerHTML += `
+                        <div class="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                            <div class="flex justify-between items-start gap-2">
+                                <div>
+                                    <div class="font-bold text-gray-800">${d.name}</div>
+                                    <div class="text-xs text-gray-500 mt-1">${d.customer_name} • ${d.items_count} صنف • ${parseFloat(d.total_amount).toFixed(2)} ج.م</div>
+                                    <div class="text-[11px] text-gray-400 mt-1">${d.saved_at}</div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick="openDraftAjax(${d.id})" class="px-3 py-1 bg-blue-600 text-white rounded text-xs font-bold">فتح</button>
+                                    <button onclick="openDraftPrintModal(${d.id})" class="px-3 py-1 bg-gray-700 text-white rounded text-xs font-bold">طباعة</button>
+                                    <button onclick="deleteDraftAjax(${d.id})" class="px-3 py-1 bg-red-600 text-white rounded text-xs font-bold">حذف</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+    }
+
+    function openDraftAjax(id) {
+        if (cart.length > 0) {
+            if (!confirm('سيتم استبدال السلة الحالية بمحتوى المسودة. هل تريد المتابعة؟')) {
+                return;
+            }
+        }
+        fetch(`/sales/pos/drafts/${id}/`)
+            .then(r => r.json())
+            .then(res => {
+                if (res.status !== 'success') {
+                    showToast(res.message || 'تعذر فتح المسودة', true);
+                    return;
+                }
+                const draft = res.draft;
+                linkedDraftId = draft.id;
+                cart = (draft.cart_data || []).map(item => ({
+                    id: item.id,
+                    name: item.name,
+                    sku: item.sku || '',
+                    quantity: parseFloat(item.quantity) || 0,
+                    price: parseFloat(item.price) || 0,
+                    isManualPrice: true
+                })).filter(item => item.id && item.quantity > 0);
+                discountValue = parseFloat(draft.discount) || 0;
+                deliveryCost = parseFloat(draft.delivery_cost) || 0;
+                orderNotes = draft.notes || '';
+
+                const customerId = draft.customer_id || '';
+                if (customerId) {
+                    selectCustomer(customerId, draft.customer_type || 'retail', draft.customer_name || 'عميل', draft.customer_address || '');
+                } else {
+                    selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+                }
+
+                const wh = document.getElementById('warehouseSelect');
+                if (wh) wh.value = draft.warehouse_id;
+                renderCart();
+                calculateTotals();
+                closeDraftsModal();
+                showToast('تم تحميل المسودة');
+            });
+    }
+
+    function deleteDraftAjax(id) {
+        if (!confirm('هل تريد حذف هذه المسودة؟')) return;
+        fetch(`/sales/pos/drafts/${id}/delete/`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    showToast('تم حذف المسودة');
+                    loadDraftsAjax();
+                } else {
+                    showToast(res.message || 'فشل حذف المسودة', true);
+                }
+            });
+    }
+
+    function openDraftPrintModal(id) {
+        selectedDraftForPrint = id;
+        const modal = document.getElementById('draftPrintModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeDraftPrintModal() {
+        const modal = document.getElementById('draftPrintModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        selectedDraftForPrint = null;
+    }
+
+    function printDraftByStyle(style) {
+        if (!selectedDraftForPrint) return;
+        window.open(`/sales/pos/drafts/${selectedDraftForPrint}/print/?style=${style}`, '_blank');
+        closeDraftPrintModal();
     }
 
     // --- Helpers ---
@@ -990,7 +1502,14 @@
         setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 3000);
     }
 
-    function openModal() { document.getElementById('addCustomerModal').classList.remove('hidden'); document.getElementById('addCustomerModal').classList.add('flex'); }
+    function openModal(defaultName = '') { 
+        if (defaultName) {
+            document.getElementById('newFirstName').value = defaultName;
+        }
+        dropdownList.classList.add('hidden'); // Close dropdown when opening modal
+        document.getElementById('addCustomerModal').classList.remove('hidden'); 
+        document.getElementById('addCustomerModal').classList.add('flex'); 
+    }
     function closeModal() { document.getElementById('addCustomerModal').classList.add('hidden'); document.getElementById('addCustomerModal').classList.remove('flex'); }
 
     function saveCustomer() {
@@ -1075,8 +1594,508 @@
             });
     }
 
-    // Init
-    selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+    // --- Bulk Stock Transfer Logic (NEW) ---
+    const productsDB = [
+        {% for p in products %}
+        { id: "{{ p.id }}", name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", display: "{{ p.name|escapejs }} ({{ p.sku|escapejs }})" },
+        {% endfor %}
+    ];
+    const allWarehouses = [
+        {% for w in warehouses %}
+        { id: "{{ w.id }}", name: "{{ w.name|escapejs }}" },
+        {% endfor %}
+    ];
+    // transferItems and currentTransferRowId are declared in the Global State block above
+
+    function openTransferModal() {
+        dropdownList.classList.add('hidden'); // Ensure dropdown closes
+        document.getElementById('transferModal').classList.remove('hidden');
+        if (transferItems.length === 0) addTransferRow();
+    }
+
+    function closeTransferModal() {
+        document.getElementById('transferModal').classList.add('hidden');
+    }
+
+    function addTransferRow() {
+        const id = `trow_${Date.now()}`;
+        const tr = document.createElement('tr');
+        tr.id = id;
+        tr.className = "hover:bg-gray-50/50 transition";
+        tr.innerHTML = `
+            <td class="py-4 px-2 text-center text-gray-400 text-xs">${transferItems.length + 1}</td>
+            <td class="py-4 px-2">
+                <button onclick="openTransferPicker('${id}')" id="${id}_picker" class="w-full flex items-center justify-between p-2 border border-gray-200 rounded-lg bg-gray-50 hover:border-purple-400 transition text-sm">
+                    <span class="text-gray-400 truncate">اختر المنتج...</span>
+                    <i class="fa-solid fa-search text-[10px] text-gray-300"></i>
+                </button>
+                <input type="hidden" id="${id}_product_id">
+            </td>
+            <td class="py-4 px-2">
+                <select onchange="updateTransferRow('${id}', 'from_wh', this.value); fetchTransferStock('${id}')" class="w-full p-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:bg-white outline-none">
+                    <option value="">-- من --</option>
+                    ${allWarehouses.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}
+                </select>
+            </td>
+            <td class="py-4 px-2">
+                <select onchange="updateTransferRow('${id}', 'to_wh', this.value)" class="w-full p-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:bg-white outline-none">
+                    <option value="">-- إلى --</option>
+                    ${allWarehouses.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}
+                </select>
+            </td>
+            <td class="py-4 px-2">
+                <input type="number" oninput="updateTransferRow('${id}', 'qty', this.value)" class="w-full p-2 border border-gray-200 rounded-lg text-sm text-center font-bold" value="0" min="0">
+            </td>
+            <td class="py-4 px-2 text-center">
+                <span id="${id}_stock" class="text-sm font-bold text-blue-600">0</span>
+            </td>
+            <td class="py-4 px-2">
+                <input type="text" oninput="updateTransferRow('${id}', 'note', this.value)" placeholder="اختياري..." class="w-full p-2 border border-gray-200 rounded-lg text-sm">
+            </td>
+            <td class="py-4 px-2 text-center text-gray-300 hover:text-red-500 cursor-pointer" onclick="removeTransferRow('${id}')">
+                <i class="fa-solid fa-trash-can"></i>
+            </td>
+        `;
+        document.getElementById('transferTableBody').appendChild(tr);
+        transferItems.push({ id, product_id: '', from_wh: '', to_wh: '', qty: 0, note: '' });
+        document.getElementById('transferEmptyState').classList.add('hidden');
+    }
+
+    function removeTransferRow(id) {
+        document.getElementById(id).remove();
+        transferItems = transferItems.filter(i => i.id !== id);
+        if (transferItems.length === 0) document.getElementById('transferEmptyState').classList.remove('hidden');
+    }
+
+    function updateTransferRow(id, field, value) {
+        const item = transferItems.find(i => i.id === id);
+        if (item) item[field] = value;
+    }
+
+    async function fetchTransferStock(rowId) {
+        const item = transferItems.find(i => i.id === rowId);
+        if (!item.from_wh || !item.product_id) return;
+
+        try {
+            const url = `{% url 'get_warehouse_stocks_ajax' 0 %}`.replace('0', item.from_wh);
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.success) {
+                const stock = data.stocks[item.product_id] || 0;
+                document.getElementById(`${rowId}_stock`).innerText = stock;
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    // --- Transfer Modal Product Picker ---
+    let pickerMode = 'transfer';
+    function openTransferPicker(rowId) {
+        pickerMode = 'transfer';
+        currentTransferRowId = rowId;
+        const modal = document.getElementById('productPickerModal');
+        modal.classList.remove('hidden');
+        document.getElementById('modalSearchInput').value = '';
+        setTimeout(() => {
+            modal.classList.add('opacity-100');
+            modal.classList.remove('opacity-0');
+            document.getElementById('pickerContainer').classList.add('scale-100', 'opacity-100');
+            document.getElementById('pickerContainer').classList.remove('scale-95', 'opacity-0');
+            document.getElementById('modalSearchInput').focus();
+            modalSearch('');
+        }, 10);
+    }
+
+    function closePicker() {
+        const modal = document.getElementById('productPickerModal');
+        modal.classList.add('opacity-0');
+        modal.classList.remove('opacity-100');
+        document.getElementById('pickerContainer').classList.add('scale-95', 'opacity-0');
+        document.getElementById('pickerContainer').classList.remove('scale-100', 'opacity-100');
+        setTimeout(() => { modal.classList.add('hidden'); }, 300);
+        // Always reset picker mode on close
+        pickerMode = 'transfer';
+    }
+
+    function modalSearch(query) {
+        const results = document.getElementById('modalResults');
+        const q = query.toLowerCase();
+        const filtered = productsDB.filter(p => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 30);
+        
+        const isBulkMov = pickerMode === 'bulkmov';
+        const hoverBorder = isBulkMov ? 'hover:border-emerald-400' : 'hover:border-purple-400';
+
+        results.innerHTML = filtered.map(p => {
+            const safeId   = p.id;
+            const safeName = p.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safeSku  = p.sku.replace(/'/g, "\\'");
+            const clickFn  = isBulkMov
+                ? `selectProductForBulkMov('${safeId}', '${safeName}', '${safeSku}')`
+                : `selectProductForTransfer('${safeId}', '${safeName}', '${safeSku}')`;
+            return `
+            <div onclick="${clickFn}" class="flex justify-between items-center p-4 bg-white border border-gray-100 rounded-2xl cursor-pointer ${hoverBorder} hover:shadow-md transition">
+                <div>
+                    <div class="font-bold text-gray-900">${p.name}</div>
+                    <div class="text-xs text-gray-400">${p.sku}</div>
+                </div>
+                <i class="fa-solid fa-chevron-left text-gray-200"></i>
+            </div>`;
+        }).join('');
+    }
+
+    function selectProductForTransfer(id, name, sku) {
+        const item = transferItems.find(i => i.id === currentTransferRowId);
+        item.product_id = id;
+        document.getElementById(`${currentTransferRowId}_picker`).innerHTML = `
+            <span class="text-gray-900 font-bold truncate">${name}</span>
+            <span class="text-[10px] bg-purple-100 text-purple-600 px-1 rounded">${sku}</span>
+        `;
+        fetchTransferStock(currentTransferRowId);
+        closePicker();
+    }
+
+    async function executeTransfer() {
+        const valid = transferItems.filter(i => i.product_id && i.from_wh && i.to_wh && i.qty > 0);
+        if (valid.length === 0) {
+            Swal.fire('خطأ', 'يرجى إكمال بيانات سطر واحد على الأقل بكمية صحيحة', 'error');
+            return;
+        }
+
+        // Check for same WH
+        if (valid.some(i => i.from_wh === i.to_wh)) {
+            Swal.fire('خطأ', 'لا يمكن التحويل لنفس المخزن في أحد الأسطر', 'error');
+            return;
+        }
+
+        document.getElementById('executeTransferBtn').disabled = true;
+        document.getElementById('executeTransferBtn').innerText = 'جاري التنفيذ...';
+
+        try {
+            const res = await fetch('{% url "pos_bulk_transfer_api" %}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ items: valid.map(i => ({
+                    product_id: i.product_id,
+                    from_warehouse_id: i.from_wh,
+                    to_warehouse_id: i.to_wh,
+                    quantity: i.qty,
+                    note: i.note
+                })) })
+            });
+            const data = await res.json();
+            if (data.success) {
+                Swal.fire('نجاح', data.message, 'success');
+                transferItems = [];
+                document.getElementById('transferTableBody').innerHTML = '';
+                closeTransferModal();
+            } else {
+                Swal.fire('خطأ', data.error, 'error');
+            }
+        } catch (e) { Swal.fire('خطأ', 'فشل الاتصال بالخادم', 'error'); }
+        finally {
+            document.getElementById('executeTransferBtn').disabled = false;
+            document.getElementById('executeTransferBtn').innerHTML = '<i class="fa-solid fa-check-double"></i> تنفيذ التحويل';
+        }
+    }
+
+    // ================================================================
+    // BULK STOCK MOVEMENT MODAL (from POS)
+    // ================================================================
+    let bulkMovItems = [];       // Array of row data objects
+    let bulkMovRowCount = 0;     // Counter for unique row IDs
+    let bulkMovPickerRowId = null; // Which row triggered the picker
+
+    const BM_TRANSACTION_TYPES = [
+        { id: 'IN',  name: 'إضافة / شراء',  color: 'text-emerald-600' },
+        { id: 'OUT', name: 'صرف / بيع',     color: 'text-red-600'     },
+        { id: 'RET', name: 'مرتجع',         color: 'text-blue-600'    },
+    ];
+
+    function openBulkMovementModal() {
+        dropdownList.classList.add('hidden');
+        const modal = document.getElementById('bulkMovementModal');
+        modal.classList.remove('hidden');
+        // Start with 3 empty rows if opening fresh
+        if (bulkMovItems.length === 0) {
+            addBulkMovRow();
+            addBulkMovRow();
+            addBulkMovRow();
+        }
+        // Animate in
+        setTimeout(() => {
+            modal.querySelector('.bm-panel').classList.remove('scale-95', 'opacity-0');
+            modal.querySelector('.bm-panel').classList.add('scale-100', 'opacity-100');
+        }, 10);
+    }
+
+    function closeBulkMovementModal() {
+        const modal = document.getElementById('bulkMovementModal');
+        const panel = modal.querySelector('.bm-panel');
+        panel.classList.add('scale-95', 'opacity-0');
+        panel.classList.remove('scale-100', 'opacity-100');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            // Reset rows
+            bulkMovItems = [];
+            bulkMovRowCount = 0;
+            document.getElementById('bmTableBody').innerHTML = '';
+        }, 250);
+    }
+
+    function addBulkMovRow() {
+        bulkMovRowCount++;
+        const id = `bm_${Date.now()}_${bulkMovRowCount}`;
+        const tr = document.createElement('tr');
+        tr.id = id;
+        tr.className = 'hover:bg-emerald-50/30 transition group border-b border-gray-100';
+
+        const whOptions = allWarehouses.map(w =>
+            `<option value="${w.id}">${w.name}</option>`
+        ).join('');
+
+        const typeOptions = BM_TRANSACTION_TYPES.map(t =>
+            `<option value="${t.id}">${t.name}</option>`
+        ).join('');
+
+        tr.innerHTML = `
+            <td class="px-3 py-4 text-center text-xs text-gray-400 font-bold bm-row-num">${bulkMovItems.length + 1}</td>
+
+            <td class="px-3 py-4">
+                <select onchange="updateBulkMovRow('${id}', 'warehouse_id', this.value)"
+                        class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white transition outline-none">
+                    <option value="">-- اختر --</option>
+                    ${whOptions}
+                </select>
+            </td>
+
+            <td class="px-3 py-4">
+                <button type="button" onclick="openBulkMovPicker('${id}')"
+                        id="${id}_picker_btn"
+                        class="w-full flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg hover:border-emerald-400 hover:bg-emerald-50 transition-all text-sm text-right">
+                    <span class="bm-product-label text-gray-400 truncate">انقر لاختيار منتج...</span>
+                    <i class="fa-solid fa-search text-xs text-gray-300"></i>
+                </button>
+                <input type="hidden" id="${id}_product_id">
+            </td>
+
+            <td class="px-3 py-4">
+                <select onchange="updateBulkMovRow('${id}', 'transaction_type', this.value)"
+                        class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white transition outline-none">
+                    <option value="">-- اختر --</option>
+                    ${typeOptions}
+                </select>
+            </td>
+
+            <td class="px-3 py-4">
+                <input type="number" step="0.01" min="0.01"
+                       oninput="updateBulkMovRow('${id}', 'quantity', this.value)"
+                       placeholder="0.00"
+                       class="w-full px-3 py-2 text-center font-bold bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white transition outline-none">
+            </td>
+
+            <td class="px-3 py-4">
+                <input type="text"
+                       oninput="updateBulkMovRow('${id}', 'note', this.value)"
+                       placeholder="ملاحظات..."
+                       class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-gray-300 focus:bg-white transition outline-none">
+            </td>
+
+            <td class="px-3 py-4 text-center">
+                <button onclick="removeBulkMovRow('${id}')"
+                        class="p-2 text-gray-300 hover:text-red-500 transition-colors rounded-lg hover:bg-red-50">
+                    <i class="fa-solid fa-trash-alt text-sm"></i>
+                </button>
+            </td>
+        `;
+
+        document.getElementById('bmTableBody').appendChild(tr);
+        bulkMovItems.push({ id, warehouse_id: '', product_id: '', transaction_type: '', quantity: 0, note: '' });
+    }
+
+    function removeBulkMovRow(id) {
+        if (bulkMovItems.length <= 1) {
+            Swal.fire({ icon: 'warning', title: 'تنبيه', text: 'يجب أن يكون هناك سطر واحد على الأقل', confirmButtonColor: '#059669' });
+            return;
+        }
+        document.getElementById(id).remove();
+        bulkMovItems = bulkMovItems.filter(i => i.id !== id);
+        // Renumber rows
+        document.querySelectorAll('#bmTableBody tr').forEach((row, idx) => {
+            const numCell = row.querySelector('.bm-row-num');
+            if (numCell) numCell.textContent = idx + 1;
+        });
+    }
+
+    function updateBulkMovRow(id, field, value) {
+        const item = bulkMovItems.find(i => i.id === id);
+        if (item) item[field] = value;
+    }
+
+    // Open picker in bulk-movement mode
+    function openBulkMovPicker(rowId) {
+        bulkMovPickerRowId = rowId;
+        pickerMode = 'bulkmov';
+        const modal = document.getElementById('productPickerModal');
+        const container = document.getElementById('pickerContainer');
+        // Update picker header subtitle
+        const sub = container.querySelector('p');
+        if (sub) sub.textContent = 'ابحث عن المنتج لتسجيل الحركة';
+        modal.classList.remove('hidden');
+        document.getElementById('modalSearchInput').value = '';
+        setTimeout(() => {
+            modal.classList.add('opacity-100');
+            modal.classList.remove('opacity-0');
+            container.classList.add('scale-100', 'opacity-100');
+            container.classList.remove('scale-95', 'opacity-0');
+            document.getElementById('modalSearchInput').focus();
+            modalSearch('');
+        }, 10);
+    }
+
+    // Called when a product is selected in bulk-movement picker mode
+    function selectProductForBulkMov(id, name, sku) {
+        if (!bulkMovPickerRowId) return;
+        const item = bulkMovItems.find(i => i.id === bulkMovPickerRowId);
+        if (item) {
+            item.product_id = id;
+            document.getElementById(`${bulkMovPickerRowId}_product_id`).value = id;
+            const btn = document.getElementById(`${bulkMovPickerRowId}_picker_btn`);
+            btn.querySelector('.bm-product-label').textContent = `${name} (${sku})`;
+            btn.querySelector('.bm-product-label').classList.remove('text-gray-400');
+            btn.querySelector('.bm-product-label').classList.add('text-gray-900', 'font-bold');
+        }
+        bulkMovPickerRowId = null;
+        pickerMode = 'transfer'; // Reset to default
+        closePicker();
+    }
+
+    // Override closePicker to restore transfer mode if closed without selecting
+    const _origClosePicker = closePicker;
+
+    async function submitBulkMovement() {
+        const validItems = bulkMovItems.filter(i =>
+            i.warehouse_id && i.product_id && i.transaction_type && parseFloat(i.quantity) > 0
+        );
+
+        if (validItems.length === 0) {
+            Swal.fire({
+                icon: 'error',
+                title: 'بيانات ناقصة',
+                text: 'يرجى تعبئة بيانات صحيحة لسطر واحد على الأقل (المخزن + المنتج + النوع + الكمية)',
+                confirmButtonColor: '#dc2626'
+            });
+            return;
+        }
+
+        // Validate each row individually with descriptive errors
+        for (let i = 0; i < bulkMovItems.length; i++) {
+            const row = bulkMovItems[i];
+            if (!row.warehouse_id && !row.product_id && !row.transaction_type && !row.quantity) continue; // completely empty row — skip
+            if (row.product_id && (!row.warehouse_id || !row.transaction_type || parseFloat(row.quantity) <= 0)) {
+                Swal.fire({ icon: 'warning', title: `السطر ${i+1}`, text: 'يرجى إكمال المخزن والنوع والكمية', confirmButtonColor: '#059669' });
+                return;
+            }
+        }
+
+        const saveBtn = document.getElementById('bmSaveBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-2"></i>جاري الحفظ...';
+
+        try {
+            const payload = validItems.map(i => ({
+                warehouse_id: i.warehouse_id,
+                product_id:   i.product_id,
+                transaction_type: i.transaction_type,
+                quantity:     parseFloat(i.quantity),
+                note:         i.note || ''
+            }));
+
+            const res = await fetch("{% url 'bulk_transaction_create' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ items: payload })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                closeBulkMovementModal();
+                showToast('✅ تم حفظ الحركات بنجاح');
+            } else {
+                Swal.fire({ icon: 'error', title: 'خطأ في الحفظ', text: data.error || 'حدث خطأ أثناء الحفظ', confirmButtonColor: '#dc2626' });
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'خطأ في الاتصال', text: 'تعذر الوصول إلى الخادم', confirmButtonColor: '#dc2626' });
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fa-solid fa-save ml-2"></i>حفظ الكل';
+        }
+    }
+
+    // --- Edit Mode Initialization ---
+    function initEditMode() {
+        if (!editingOrderData || typeof editingOrderData === 'undefined' || !editingOrderData.id) {
+             selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+             return;
+        }
+        
+        console.log("Initializing Edit Mode for Order:", editingOrderData.id);
+        
+        // 1. Load Cart
+        cart = editingOrderData.items.map(item => ({
+            ...item,
+            total: item.qty * item.price,
+            quantity: item.qty, // Ensure qty field is correct for internal logic
+            isManualPrice: true 
+        }));
+        
+        // 2. Load Customer
+        if (editingOrderData.customer_id) {
+            selectCustomer(
+                editingOrderData.customer_id, 
+                'retail',
+                editingOrderData.customer_name, 
+                ''
+            );
+        } else {
+             selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '');
+        }
+        
+        // 3. Load Extra Costs & Notes
+        discountValue = editingOrderData.discount || 0;
+        discountType = editingOrderData.discount_type || 'fixed';
+        deliveryCost = editingOrderData.delivery_cost || 0;
+        orderNotes = editingOrderData.notes || '';
+        
+        calculateTotals();
+        
+        // 4. Warehouse selection
+        if (editingOrderData.warehouse_id) {
+            const whSelect = document.getElementById('warehouseSelect');
+            if (whSelect) {
+                whSelect.value = editingOrderData.warehouse_id;
+            }
+        }
+        
+        renderCart();
+    }
+
+    // Replace initial selectCustomer call with initEditMode
+    initEditMode();
+
+    if (sessionStorage.getItem(AUTO_DRAFT_NOTICE_KEY) === '1') {
+        showToast('تم حفظ السلة تلقائيًا كمسودة عند التحديث');
+        sessionStorage.removeItem(AUTO_DRAFT_NOTICE_KEY);
+    }
+
+    window.addEventListener('pagehide', autoSaveDraftOnLeave);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            autoSaveDraftOnLeave();
+        }
+    });
 
     // --- Shift Timer Logic ---
     function updateShiftTimer() {
@@ -1106,4 +2125,163 @@
     // Initial call
     updateShiftTimer();
 </script>
+    {% if editing_order %}
+    <style>
+        /* Compact Height for Sidebar in Edit Mode */
+        @media (min-width: 768px) {
+            .cart-sidebar {
+                /* User 120px (offset) + 44px (banner) + 60px (header) + 56px (top bar) + 80px (footer/misc) */
+                height: calc(100vh - 44px - 140px) !important;
+            }
+        }
+    </style>
+    {% endif %}
+
+    <!-- Order Details Modal (NEW) - MOVED INSIDE BLOCK -->
+    <div id="detailsModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-[65] hidden flex items-center justify-center p-4" dir="rtl" onclick="if(event.target === this) closeDetailsModal()">
+        <div class="bg-white rounded-[2rem] shadow-2xl w-full max-w-[520px] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-300" style="max-height: 90vh;">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 text-right sticky top-0 z-20">
+                <h2 class="text-xl font-black text-gray-800 flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-teal-500"></i> تفاصيل الطلب
+                </h2>
+                <button onclick="closeDetailsModal()" class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 transition-colors shadow-sm">
+                    <i class="fa-solid fa-xmark text-gray-500 text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-6 text-right overflow-y-auto flex-1">
+                <!-- Discount Section -->
+                <div class="space-y-4">
+                    <label class="block text-sm font-bold text-gray-500">الخصم</label>
+                    <div class="flex relative p-1 bg-gray-100 rounded-2xl w-full">
+                        <button onclick="setDiscountType('fixed')" id="discountTypeFixed" class="relative z-10 flex-1 py-3 text-sm font-black rounded-xl transition-all duration-300 text-teal-700 bg-white shadow-md">مبلغ ثابت (ج.م)</button>
+                        <button onclick="setDiscountType('percent')" id="discountTypePercent" class="relative z-10 flex-1 py-3 text-sm font-black rounded-xl transition-all duration-300 text-gray-500 hover:text-gray-700">نسبة مئوية (%)</button>
+                    </div>
+                    <div class="relative">
+                        <input type="number" id="discountInputModal" oninput="updateModalLivePreview()" class="w-full p-4 pr-12 text-2xl font-black border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-teal-50 focus:border-teal-500 outline-none transition-all placeholder-gray-300" placeholder="0" min="0" step="0.01">
+                        <span id="discountSuffix" class="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-lg">ج.م</span>
+                    </div>
+                    <div id="discountWarning" class="flex items-center gap-2 text-sm font-bold text-red-600 hidden bg-red-50 p-3 rounded-xl border border-red-100">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>الخصم أكبر من إجمالي الفاتورة!</span>
+                    </div>
+                </div>
+
+                <!-- Delivery Section -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-bold text-gray-500">تكلفة التوصيل</label>
+                    <div class="relative">
+                        <input type="number" id="deliveryInputModal" oninput="updateModalLivePreview()" class="w-full p-4 pr-12 text-2xl font-black border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all placeholder-gray-300" placeholder="0" min="0" step="0.01">
+                        <i class="fa-solid fa-truck absolute right-5 top-1/2 -translate-y-1/2 text-blue-400 text-xl"></i>
+                    </div>
+                </div>
+
+                <!-- Notes Section -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-bold text-gray-500 flex justify-between">
+                        <span>ملاحظات الفاتورة</span>
+                        <span id="notesCounter" class="text-xs text-gray-400 font-normal">0/500</span>
+                    </label>
+                    <textarea id="orderNotesModal" rows="4" maxlength="500" oninput="document.getElementById('notesCounter').innerText = this.value.length + '/500'" class="w-full p-4 text-sm font-medium border-2 border-gray-100 rounded-2xl focus:ring-4 focus:ring-gray-50 focus:border-gray-400 outline-none transition-all resize-none placeholder-gray-300" placeholder="اكتب الملاحظات هنا إن وجدت..."></textarea>
+                </div>
+
+                <!-- Live Summary Section -->
+                <div class="bg-gray-50 rounded-2xl p-5 border border-gray-100 space-y-3">
+                    <div class="flex justify-between items-center text-sm font-bold text-gray-600">
+                        <span>المجموع الفرعي:</span>
+                        <span id="modalLiveSubtotal">0.00 ج.م</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm font-bold text-teal-600">
+                        <span>الخصم:</span>
+                        <span dir="ltr"><span id="modalLiveDiscount">- 0.00</span> ج.م</span>
+                    </div>
+                    <div class="flex justify-between items-center text-sm font-bold text-blue-600">
+                        <span>التوصيل:</span>
+                        <span dir="ltr"><span id="modalLiveDelivery">+ 0.00</span> ج.م</span>
+                    </div>
+                    <div class="pt-3 border-t border-gray-200/60 mt-3 flex justify-between items-center">
+                        <span class="font-black text-gray-800">الإجمالي النهائي:</span>
+                        <span class="text-xl font-black text-gray-900"><span id="modalLiveTotal">0.00</span> ج.م</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6 bg-white border-t border-gray-100 flex gap-3 sticky bottom-0 z-20">
+                <button onclick="applyDetails()" class="flex-[2] bg-teal-600 hover:bg-teal-700 hover:shadow-lg hover:-translate-y-0.5 text-white font-black py-4 rounded-2xl transition-all duration-300 text-lg flex items-center justify-center gap-2 active:scale-95">
+                    <i class="fa-solid fa-check text-xl"></i> تطبيق
+                </button>
+                <button onclick="closeDetailsModal()" class="flex-1 bg-white border-2 border-gray-200 text-gray-600 font-bold py-4 rounded-2xl hover:bg-gray-50 transition-all text-lg flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-xmark text-lg opacity-60"></i> إلغاء
+                </button>
+            </div>
+        </div>
+    </div>
+
+<!-- ============================================================ -->
+<!-- BULK STOCK MOVEMENT MODAL                                     -->
+<!-- ============================================================ -->
+<div id="bulkMovementModal"
+     class="fixed inset-0 z-[80] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+     onclick="if(event.target === this) closeBulkMovementModal()">
+    <div class="bm-panel bg-white w-full max-w-5xl rounded-3xl shadow-2xl flex flex-col transition-all duration-250 transform scale-95 opacity-0"
+         style="max-height:88vh;">
+
+        <!-- Sticky Header -->
+        <div class="flex items-center justify-between px-6 py-4 bg-emerald-700 text-white rounded-t-3xl shrink-0">
+            <div class="flex items-center gap-3">
+                <i class="fa-solid fa-layer-group text-2xl"></i>
+                <div>
+                    <h3 class="font-black text-lg">تسجيل حركات بالجملة</h3>
+                    <p class="text-emerald-200 text-xs">قم بتسجيل عدة حركات مخزنية في وقت واحد بسهولة</p>
+                </div>
+            </div>
+            <button onclick="closeBulkMovementModal()"
+                    class="w-9 h-9 flex items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 transition text-white">
+                <i class="fa-solid fa-times text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Scrollable Body -->
+        <div class="flex-1 overflow-auto min-h-0">
+            <table class="w-full text-right" id="bmTable">
+                <thead class="sticky top-0 z-10">
+                    <tr class="bg-gray-50 border-b-2 border-gray-100 text-gray-500 text-xs font-bold uppercase tracking-wider">
+                        <th class="px-3 py-3 w-10 text-center">#</th>
+                        <th class="px-3 py-3 min-w-[160px]">المخزن</th>
+                        <th class="px-3 py-3 min-w-[240px]">المنتج</th>
+                        <th class="px-3 py-3 min-w-[150px]">النوع</th>
+                        <th class="px-3 py-3 w-28">الكمية</th>
+                        <th class="px-3 py-3">ملاحظات</th>
+                        <th class="px-3 py-3 w-12"></th>
+                    </tr>
+                </thead>
+                <tbody id="bmTableBody" class="divide-y divide-gray-50">
+                    <!-- Rows injected by JS -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Add Row Strip -->
+        <div class="px-6 py-3 border-t border-gray-100 bg-gray-50/60 shrink-0">
+            <button onclick="addBulkMovRow()"
+                    class="w-full py-3 border-2 border-dashed border-emerald-300 rounded-2xl text-emerald-600 hover:border-emerald-500 hover:bg-emerald-50 transition-all font-bold text-sm flex items-center justify-center gap-2 group">
+                <i class="fa-solid fa-plus-circle group-hover:scale-110 transition-transform"></i>
+                إضافة سطر جديد
+            </button>
+        </div>
+
+        <!-- Sticky Footer -->
+        <div class="flex items-center justify-between gap-4 px-6 py-4 bg-white border-t border-gray-100 rounded-b-3xl shrink-0">
+            <button onclick="closeBulkMovementModal()"
+                    class="px-6 py-2.5 rounded-xl border-2 border-gray-200 text-gray-600 font-bold hover:bg-gray-100 transition text-sm flex items-center gap-2">
+                <i class="fa-solid fa-times"></i> إلغاء
+            </button>
+            <button id="bmSaveBtn" onclick="submitBulkMovement()"
+                    class="px-10 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black shadow-lg shadow-emerald-100 flex items-center gap-2 transition active:scale-95 text-sm">
+                <i class="fa-solid fa-save ml-2"></i>حفظ الكل
+            </button>
+        </div>
+    </div>
+</div>
+
 {% endblock %}

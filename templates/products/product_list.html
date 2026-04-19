@@ -402,16 +402,12 @@
         <div class="hidden sm:flex items-center gap-1 mx-2">
             {% for num in products.paginator.page_range %}
             {% if products.number == num %}
-            <span
-                class="w-9 h-9 flex items-center justify-center bg-teal-600 text-white rounded-lg font-bold shadow-md shadow-teal-100">{{
-                num }}</span>
-            {% elif num > products.number|add:'-3' and num < products.number|add:'3' %} <a
-                href="?page={{ num }}{% for key, value in query_params.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
-                class="w-9 h-9 flex items-center justify-center bg-white border border-gray-200 text-gray-600 rounded-lg hover:border-teal-300 hover:text-teal-600 transition-all">
-                {{ num }}
-                </a>
-                {% endif %}
-                {% endfor %}
+            <span class="w-9 h-9 flex items-center justify-center bg-teal-600 text-white rounded-lg font-bold shadow-md shadow-teal-100">PAGE_{{ products.number }}</span>
+            {% elif num > products.number|add:'-3' and num < products.number|add:'3' %}
+            <a href="?page={{ num }}{% for key, value in query_params.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}"
+               class="w-9 h-9 flex items-center justify-center bg-white border border-gray-200 text-gray-600 rounded-lg hover:border-teal-300 hover:text-teal-600 transition-all">{{ num }}</a>
+            {% endif %}
+            {% endfor %}
         </div>
 
         {% if products.has_next %}

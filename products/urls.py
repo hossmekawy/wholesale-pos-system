@@ -29,6 +29,8 @@ urlpatterns = [
     path('api/products/bulk-cost-price/save/', views.bulk_cost_price_save_api, name='bulk_cost_price_save_api'),
 
     path('products/<int:pk>/', views.product_detail, name='product_detail'),
+    path('products/<int:pk>/report/pdf/', views.product_report_pdf, name='product_report_pdf'),
+    path('products/<int:pk>/report/excel/', views.product_report_excel, name='product_report_excel'),
     path('products/<int:pk>/edit/', views.product_update, name='product_update'),
     path('products/<int:pk>/delete/', views.product_delete, name='product_delete'),
 
@@ -41,6 +43,8 @@ urlpatterns = [
     path('warehouses/<int:pk>/', views.warehouse_detail, name='warehouse_detail'),
     path('warehouses/<int:pk>/edit/', views.warehouse_update, name='warehouse_update'),
     path('warehouses/<int:pk>/delete/', views.warehouse_delete, name='warehouse_delete'),
+    path('warehouses/<int:pk>/export/excel/', views.warehouse_export_excel, name='warehouse_export_excel'),
+    path('warehouses/<int:pk>/print/<str:print_format>/', views.warehouse_print, name='warehouse_print'),
 
     # --- Suppliers Management ---
     path('suppliers/', views.supplier_list, name='supplier_list'),
@@ -60,6 +64,9 @@ urlpatterns = [
     # --- Stock Transactions ---
     path('transactions/', views.transaction_list, name='transaction_list'),
     path('transactions/add/', views.transaction_create, name='transaction_create'),
+    path('transactions/bulk/add/', views.bulk_transaction_create, name='bulk_transaction_create'),
+    path('transactions/pos-bulk-transfer/', views.pos_bulk_transfer_api, name='pos_bulk_transfer_api'),
+    path('transactions/pos-stock-movement/', views.pos_stock_movement_api, name='pos_stock_movement_api'),
     
     # --- Sales Reports ---
     path('sales/list/', views.sold_items_list, name='sold_items_list'),
@@ -69,4 +76,12 @@ urlpatterns = [
     path('audit/', views.bulk_audit_view, name='bulk_audit'),
     path('audit/get-stocks/<int:pk>/', views.get_warehouse_stocks_ajax, name='get_warehouse_stocks_ajax'),
     path('audit/update/', views.update_product_stock_ajax, name='audit_update_ajax'),
+
+    # --- Costing Tool (تكاليف) ---
+    path('costing/', views.costing_view, name='costing_view'),
+    path('costing/history/', views.costing_list_view, name='costing_list'),
+    path('costing/<int:pk>/print/', views.costing_print_view, name='costing_print'),
+    path('api/products/update-cost/', views.api_update_product_cost, name='api_update_product_cost'),
+    path('api/products/search-costing/', views.api_search_products, name='api_search_products'),
+    path('api/products/save-costing/', views.api_save_costing, name='api_save_costing'),
 ]

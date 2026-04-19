@@ -61,17 +61,20 @@ class SupplierForm(forms.ModelForm):
         }
 
 class StockTransactionForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['warehouse'].empty_label = "-- اختر المخزن --"
+        self.fields['warehouse'].required = True
+
     class Meta:
         model = StockTransaction
-        fields = ['reference_number', 'warehouse', 'product', 'transaction_type', 'quantity', 'unit_price', 'discount', 'note']
+        fields = ['reference_number', 'warehouse', 'product', 'transaction_type', 'quantity', 'note']
         widgets = {
             'reference_number': forms.TextInput(attrs={'class': TAILWIND_INPUT_CLASS, 'placeholder': 'رقم الفاتورة (اختياري)'}),
             'warehouse': forms.Select(attrs={'class': TAILWIND_SELECT_CLASS}),
             'product': forms.Select(attrs={'class': TAILWIND_SELECT_CLASS}),
             'transaction_type': forms.Select(attrs={'class': TAILWIND_SELECT_CLASS}),
             'quantity': forms.NumberInput(attrs={'class': TAILWIND_INPUT_CLASS, 'placeholder': 'الكمية'}),
-            'unit_price': forms.NumberInput(attrs={'class': TAILWIND_INPUT_CLASS, 'placeholder': 'سعر البيع'}),
-            'discount': forms.NumberInput(attrs={'class': TAILWIND_INPUT_CLASS, 'placeholder': 'قيمة الخصم'}),
             'note': forms.Textarea(attrs={'class': TAILWIND_INPUT_CLASS, 'rows': 2, 'placeholder': 'ملاحظات...'}),
         }
 

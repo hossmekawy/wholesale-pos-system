@@ -55,7 +55,7 @@
 
             <!-- Summary Grid -->
             <h5 class="font-bold text-gray-800 mb-4 border-r-4 border-teal-500 pr-2">ملخص العمليات</h5>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
                 <!-- Sales Summary -->
                 <div class="bg-blue-50 p-4 rounded-lg border border-blue-100">
                     <h6 class="text-blue-800 font-bold mb-3">المبيعات والفواتير</h6>
@@ -104,9 +104,29 @@
                     </div>
                 </div>
 
+                <!-- Withdrawals + Refunds -->
+                <div class="bg-orange-50 p-4 rounded-lg border border-orange-100">
+                    <h6 class="text-orange-800 font-bold mb-3">المسحوبات والمرتجعات</h6>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>مسحوبات المالك:</span>
+                        <span class="font-bold text-orange-700">{{ total_withdrawals|intcomma }}</span>
+                    </div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>مرتجعات بيع:</span>
+                        <span class="font-bold text-orange-700">{{ total_refunds|intcomma }}</span>
+                    </div>
+                    {% if withdrawals %}
+                    <div class="text-xs text-orange-600 mt-2 border-t border-orange-200 pt-2">
+                        {% for w in withdrawals|slice:":2" %}
+                            <div class="truncate">- {{ w.description }} ({{ w.amount }})</div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
                 <!-- Drawer Expected -->
                 <div class="bg-gray-800 text-white p-4 rounded-lg shadow-lg">
-                    <h6 class="text-gray-300 font-bold mb-3">حالة الدرج (الكاش)</h6>
+                    <h6 class="text-gray-300 font-bold mb-3">حالة الدرج (المتوقع)</h6>
                     <div class="flex justify-between text-sm mb-1">
                         <span class="text-gray-400">رصيد البداية:</span>
                         <span class="font-mono">{{ shift.start_balance|intcomma }}</span>
@@ -115,10 +135,28 @@
                         <span class="text-green-400">+ كاش مبيعات:</span>
                         <span class="font-mono">{{ total_collected_cash|intcomma }}</span>
                     </div>
+                    {% if added_money %}
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-green-400">+ إيداعات/إيرادات:</span>
+                        <span class="font-mono">{{ added_money|intcomma }}</span>
+                    </div>
+                    {% endif %}
                     <div class="flex justify-between text-sm mb-1">
                         <span class="text-red-400">- مصروفات:</span>
                         <span class="font-mono">{{ total_expenses|intcomma }}</span>
                     </div>
+                    {% if total_withdrawals %}
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-orange-400">- مسحوبات:</span>
+                        <span class="font-mono">{{ total_withdrawals|intcomma }}</span>
+                    </div>
+                    {% endif %}
+                    {% if total_refunds %}
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-orange-400">- مرتجعات:</span>
+                        <span class="font-mono">{{ total_refunds|intcomma }}</span>
+                    </div>
+                    {% endif %}
                     <div class="border-t border-gray-600 mt-2 pt-2 flex justify-between font-bold text-lg">
                         <span>المتوقع:</span>
                         <span class="text-yellow-400">{{ expected_balance|intcomma }}</span>
@@ -132,8 +170,9 @@
                 <h5 class="font-bold text-yellow-800 mb-4 flex items-center gap-2">
                     <i class="fas fa-lock"></i> إتمام عملية الإغلاق
                 </h5>
-                <form method="post" class="space-y-4">
+                <form method="post" id="closeShiftForm" class="space-y-4">
                     {% csrf_token %}
+                    <input type="hidden" name="withdraw_account_id" id="withdrawAccountId" value="">
                     
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
@@ -150,12 +189,270 @@
                     </div>
 
                     <div class="flex justify-end pt-4">
-                        <button type="submit" onclick="return confirm('تنبيه: إغلاق الشيفت إجراء نهائي. هل أنت متأكد؟')" class="px-8 py-3 bg-red-600 text-white font-bold rounded shadow hover:bg-red-700 transition">
+                        <button type="button" id="openWithdrawModalBtn" class="px-8 py-3 bg-red-600 text-white font-bold rounded-lg shadow-lg hover:bg-red-700 hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02] active:scale-95">
                             <i class="fas fa-check-circle me-2"></i> تأكيد الإغلاق
                         </button>
                     </div>
                 </form>
             </div>
+
+            <!-- ═══════════════════════════════════════════════════ -->
+            <!--  WITHDRAWAL ACCOUNT MODAL                          -->
+            <!-- ═══════════════════════════════════════════════════ -->
+            <div id="withdrawModal" class="fixed inset-0 z-[9999] hidden">
+                <!-- Backdrop -->
+                <div id="modalBackdrop" class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300 opacity-0"></div>
+
+                <!-- Modal Content -->
+                <div class="absolute inset-0 flex items-center justify-center p-4">
+                    <div id="modalContent" class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg transform transition-all duration-300 scale-90 opacity-0 overflow-hidden" dir="rtl">
+                        
+                        <!-- Header -->
+                        <div class="bg-gradient-to-l from-teal-600 to-teal-700 px-6 py-5">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                                        <i class="fas fa-vault text-white text-lg"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-white font-bold text-lg">تحويل مبلغ اليوم</h3>
+                                        <p class="text-teal-100 text-xs mt-0.5">اختر الحساب لتحويل المبلغ إليه</p>
+                                    </div>
+                                </div>
+                                <button id="closeModalBtn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 flex items-center justify-center transition-colors">
+                                    <i class="fas fa-times text-white text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Amount Display -->
+                        <div class="px-6 py-4 bg-gradient-to-l from-gray-50 to-white border-b border-gray-100">
+                            <div class="flex items-center justify-between">
+                                <span class="text-gray-500 text-sm font-medium">المبلغ المتوقع في الدرج:</span>
+                                <span class="text-2xl font-black text-gray-800 font-mono tracking-tight" dir="ltr">{{ expected_balance|intcomma }} <span class="text-sm font-medium text-gray-400">ج.م</span></span>
+                            </div>
+                        </div>
+
+                        <!-- Account Selection -->
+                        <div class="px-6 py-5">
+                            <label class="block text-sm font-bold text-gray-700 mb-3">حوّل إلى حساب:</label>
+                            <div class="space-y-2" id="accountsList">
+                                {% for acc in withdrawal_accounts %}
+                                <label class="account-option group flex items-center gap-3 p-3.5 rounded-xl border-2 border-gray-100 cursor-pointer transition-all duration-150 hover:border-teal-300 hover:bg-teal-50/50 hover:shadow-sm" data-account-id="{{ acc.id }}">
+                                    <input type="radio" name="modal_withdraw_account" value="{{ acc.id }}" class="hidden peer">
+                                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors
+                                        {% if acc.account_type == 'SAFE' %}bg-amber-100 text-amber-600
+                                        {% elif acc.account_type == 'BANK' %}bg-blue-100 text-blue-600
+                                        {% elif acc.account_type == 'VODAFONE_CASH' %}bg-red-100 text-red-600
+                                        {% elif acc.account_type == 'INSTAPAY' %}bg-purple-100 text-purple-600
+                                        {% else %}bg-gray-100 text-gray-600{% endif %}">
+                                        {% if acc.account_type == 'SAFE' %}<i class="fas fa-vault"></i>
+                                        {% elif acc.account_type == 'BANK' %}<i class="fas fa-university"></i>
+                                        {% elif acc.account_type == 'VODAFONE_CASH' %}<i class="fas fa-mobile-alt"></i>
+                                        {% elif acc.account_type == 'INSTAPAY' %}<i class="fas fa-bolt"></i>
+                                        {% else %}<i class="fas fa-wallet"></i>{% endif %}
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="font-bold text-gray-800 text-sm">{{ acc.name }}</div>
+                                        <div class="text-xs text-gray-400 mt-0.5">{{ acc.get_account_type_display }} · رصيد: <span dir="ltr">{{ acc.balance|intcomma }}</span> ج.م</div>
+                                    </div>
+                                    <div class="w-5 h-5 rounded-full border-2 border-gray-200 flex items-center justify-center transition-all shrink-0 account-radio-circle">
+                                    </div>
+                                </label>
+                                {% endfor %}
+
+                                <!-- No withdrawal (keep in drawer) -->
+                                <label class="account-option group flex items-center gap-3 p-3.5 rounded-xl border-2 border-gray-100 cursor-pointer transition-all duration-150 hover:border-gray-300 hover:bg-gray-50/50 hover:shadow-sm" data-account-id="0">
+                                    <input type="radio" name="modal_withdraw_account" value="0" class="hidden peer">
+                                    <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-500 flex items-center justify-center shrink-0">
+                                        <i class="fas fa-cash-register"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="font-bold text-gray-800 text-sm">بدون تحويل — إبقاء المبلغ في الدرج</div>
+                                        <div class="text-xs text-gray-400 mt-0.5">لن يتم تحويل أي مبلغ</div>
+                                    </div>
+                                    <div class="w-5 h-5 rounded-full border-2 border-gray-200 flex items-center justify-center transition-all shrink-0 account-radio-circle">
+                                    </div>
+                                </label>
+                            </div>
+
+                            <!-- Remember Choice -->
+                            <div class="mt-4 flex items-center gap-2.5 p-3 rounded-lg bg-blue-50 border border-blue-100">
+                                <input type="checkbox" id="rememberChoice" class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-gray-300 cursor-pointer">
+                                <label for="rememberChoice" class="text-sm text-blue-700 cursor-pointer select-none">
+                                    <i class="fas fa-bolt text-blue-400 me-1"></i>
+                                    تذكّر اختياري دائماً <span class="text-blue-400 text-xs">(أسرع في المرة القادمة)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Footer Buttons -->
+                        <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center gap-3">
+                            <button id="confirmWithdrawBtn" disabled class="flex-1 px-6 py-3 bg-red-600 text-white font-bold rounded-xl shadow-lg hover:bg-red-700 hover:shadow-xl transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-red-600 disabled:hover:shadow-lg flex items-center justify-center gap-2">
+                                <i class="fas fa-lock text-sm"></i>
+                                تأكيد الإغلاق والتحويل
+                            </button>
+                            <button id="cancelModalBtn" class="px-5 py-3 bg-white text-gray-600 font-medium rounded-xl border border-gray-200 hover:bg-gray-50 hover:border-gray-300 transition-all duration-200">
+                                إلغاء
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <style>
+                .account-option.selected {
+                    border-color: #0d9488 !important;
+                    background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%) !important;
+                    box-shadow: 0 0 0 1px #0d9488, 0 2px 8px rgba(13, 148, 136, 0.15) !important;
+                }
+                .account-option.selected .account-radio-circle {
+                    border-color: #0d9488;
+                    background: #0d9488;
+                    box-shadow: inset 0 0 0 2px white;
+                }
+                @keyframes modalSlideIn {
+                    from { transform: scale(0.9) translateY(20px); opacity: 0; }
+                    to   { transform: scale(1) translateY(0); opacity: 1; }
+                }
+                @keyframes modalSlideOut {
+                    from { transform: scale(1) translateY(0); opacity: 1; }
+                    to   { transform: scale(0.9) translateY(20px); opacity: 0; }
+                }
+            </style>
+
+            <script>
+            (function() {
+                const STORAGE_KEY = 'shift_withdraw_account_id';
+                const modal = document.getElementById('withdrawModal');
+                const backdrop = document.getElementById('modalBackdrop');
+                const content = document.getElementById('modalContent');
+                const openBtn = document.getElementById('openWithdrawModalBtn');
+                const closeBtn = document.getElementById('closeModalBtn');
+                const cancelBtn = document.getElementById('cancelModalBtn');
+                const confirmBtn = document.getElementById('confirmWithdrawBtn');
+                const form = document.getElementById('closeShiftForm');
+                const hiddenInput = document.getElementById('withdrawAccountId');
+                const rememberCb = document.getElementById('rememberChoice');
+                const accountOptions = document.querySelectorAll('.account-option');
+
+                let selectedAccountId = null;
+
+                // —— Select an account option ——
+                function selectAccount(accId) {
+                    selectedAccountId = accId;
+                    hiddenInput.value = accId;
+                    accountOptions.forEach(opt => {
+                        const radio = opt.querySelector('input[type="radio"]');
+                        if (radio.value == accId) {
+                            opt.classList.add('selected');
+                            radio.checked = true;
+                        } else {
+                            opt.classList.remove('selected');
+                            radio.checked = false;
+                        }
+                    });
+                    confirmBtn.disabled = false;
+                    confirmBtn.classList.remove('disabled:opacity-40');
+                }
+
+                // —— Click handler on each option ——
+                accountOptions.forEach(opt => {
+                    opt.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        const radio = this.querySelector('input[type="radio"]');
+                        selectAccount(radio.value);
+                    });
+                });
+
+                // —— Open modal ——
+                function openModal() {
+                    // Validate form first
+                    const actualBal = form.querySelector('[name="actual_closing_balance"]');
+                    if (!actualBal || !actualBal.value || actualBal.value.trim() === '') {
+                        actualBal.focus();
+                        actualBal.classList.add('ring-2', 'ring-red-400');
+                        setTimeout(() => actualBal.classList.remove('ring-2', 'ring-red-400'), 2000);
+                        return;
+                    }
+
+                    // Check localStorage for saved choice
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved !== null) {
+                        rememberCb.checked = true;
+                        // Check if saved account still exists in options
+                        const exists = Array.from(accountOptions).some(opt => 
+                            opt.querySelector('input[type="radio"]').value == saved
+                        );
+                        if (exists) {
+                            selectAccount(saved);
+                        }
+                    }
+
+                    modal.classList.remove('hidden');
+                    requestAnimationFrame(() => {
+                        backdrop.style.opacity = '1';
+                        content.style.transform = 'scale(1)';
+                        content.style.opacity = '1';
+                        content.style.animation = 'modalSlideIn 0.25s ease-out';
+                    });
+                    document.body.style.overflow = 'hidden';
+                }
+
+                // —— Close modal ——
+                function closeModal() {
+                    backdrop.style.opacity = '0';
+                    content.style.animation = 'modalSlideOut 0.2s ease-in';
+                    content.style.opacity = '0';
+                    setTimeout(() => {
+                        modal.classList.add('hidden');
+                        content.style.animation = '';
+                        content.style.transform = 'scale(0.9)';
+                        document.body.style.overflow = '';
+                    }, 200);
+                }
+
+                // —— Confirm & submit ——
+                function confirmAndSubmit() {
+                    if (selectedAccountId === null) return;
+
+                    // Save or clear localStorage
+                    if (rememberCb.checked) {
+                        localStorage.setItem(STORAGE_KEY, selectedAccountId);
+                    } else {
+                        localStorage.removeItem(STORAGE_KEY);
+                    }
+
+                    hiddenInput.value = selectedAccountId;
+                    form.submit();
+                }
+
+                // —— Event bindings ——
+                openBtn.addEventListener('click', openModal);
+                closeBtn.addEventListener('click', closeModal);
+                cancelBtn.addEventListener('click', closeModal);
+                backdrop.addEventListener('click', closeModal);
+                confirmBtn.addEventListener('click', confirmAndSubmit);
+
+                // ESC to close
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                        closeModal();
+                    }
+                });
+
+                // If remembered + auto-select: fast path — skip modal entirely
+                const autoSaved = localStorage.getItem(STORAGE_KEY);
+                if (autoSaved !== null) {
+                    const exists = Array.from(accountOptions).some(opt => 
+                        opt.querySelector('input[type="radio"]').value == autoSaved
+                    );
+                    if (exists) {
+                        selectAccount(autoSaved);
+                    }
+                }
+            })();
+            </script>
             {% else %}
             <!-- Closed State Info -->
             <div class="bg-gray-100 rounded-lg p-6 text-center border border-gray-200">

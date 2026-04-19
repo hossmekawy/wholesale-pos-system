@@ -19,6 +19,14 @@ class SystemSetting(models.Model):
     # Printer Settings (Added)
     printer_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="اسم الطابعة الأساسية (Direct Print)")
     
+    # Notification Sound (New)
+    notification_sound = models.FileField(upload_to='sounds/', blank=True, null=True, verbose_name="صوت التنبيه (MP3)")
+
+    # Email Settings
+    gmail_sender_email = models.EmailField(blank=True, default='', verbose_name="بريد Gmail المرسل")
+    gmail_app_password = models.CharField(max_length=64, blank=True, default='', verbose_name="كلمة مرور التطبيق")
+    email_recipients = models.TextField(blank=True, default='', verbose_name="المستلمون (مفصولين بفواصل)")
+    
     def save(self, *args, **kwargs):
         # ضمان وجود ID=1 دائماً (Singleton)
         self.pk = 1

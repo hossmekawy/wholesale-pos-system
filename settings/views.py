@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
+from accounts.permissions import require_permission
 from django.contrib import messages
 from django.conf import settings
 from django.http import FileResponse, HttpResponse
@@ -9,11 +10,17 @@ from .models import SystemSetting
 from .forms import SystemSettingForm
 from sales.printer_utils import get_available_printers 
 
-def is_manager(user):
-    return user.is_superuser or user.groups.filter(name='Managers').exists()
+
 
 @login_required
-@user_passes_test(is_manager)
+def user_guide_view(request):
+    return render(request, 'settings/user_guide.html', {
+        'title': 'دليل المستخدم الشامل',
+    })
+
+
+@login_required
+@require_permission('settings', 'view')
 def settings_view(request):
     # Get settings object
     setting_obj, created = SystemSetting.objects.get_or_create(pk=1)
@@ -56,6 +63,13 @@ def settings_view(request):
                 if uploaded_file.name.endswith('.jpg') or uploaded_file.name.endswith('.jpeg'):
                     mime_type = "image/jpeg"
                 instance.logo_base64 = f"data:{mime_type};base64,{base64_encoded}"
+
+            recipients = []
+            for i in range(1, 6):
+                value = form.cleaned_data.get(f'recipient_{i}', '')
+                if value:
+                    recipients.append(value.strip())
+            instance.email_recipients = ','.join(recipients)
             
             instance.save()
             messages.success(request, "تم حفظ الإعدادات بنجاح!")
@@ -75,7 +89,7 @@ def settings_view(request):
     })
 
 @login_required
-@user_passes_test(is_manager)
+@require_permission('settings', 'view')
 def download_database(request):
     db_path = settings.DATABASES['default']['NAME']
     if os.path.exists(db_path):
@@ -84,7 +98,7 @@ def download_database(request):
     return redirect('settings_view')
 
 @login_required
-@user_passes_test(is_manager)
+@require_permission('settings', 'view')
 def import_database(request):
     if request.method == 'POST' and request.FILES.get('db_file'):
         db_file = request.FILES['db_file']
@@ -103,3 +117,42 @@ def import_database(request):
             messages.error(request, f"حدث خطأ أثناء استيراد قاعدة البيانات: {e}")
             
     return redirect('settings_view')
+
+
+def favicon_view(request):
+    """
+    Serve the system logo as a favicon.
+    Decodes the base64 logo from SystemSetting and returns it as an image.
+    No login required so browsers can fetch it on login pages too.
+    """
+    try:
+        settings_obj = SystemSetting.objects.first()
+        if settings_obj and settings_obj.logo_base64:
+            raw = settings_obj.logo_base64
+            if ',' in raw:
+                header_part, b64_part = raw.split(',', 1)
+                # Detect MIME type
+                if 'jpeg' in header_part or 'jpg' in header_part:
+                    content_type = 'image/jpeg'
+                elif 'svg' in header_part:
+                    content_type = 'image/svg+xml'
+                elif 'ico' in header_part:
+                    content_type = 'image/x-icon'
+                else:
+                    content_type = 'image/png'
+
+                image_data = base64.b64decode(b64_part)
+                response = HttpResponse(image_data, content_type=content_type)
+                response['Cache-Control'] = 'public, max-age=86400'  # Cache 24h
+                return response
+    except Exception:
+        pass
+
+    # Fallback: return an empty 1x1 transparent PNG
+    # Prevents 404 errors when no logo is set
+    transparent_png = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    )
+    response = HttpResponse(transparent_png, content_type='image/png')
+    response['Cache-Control'] = 'public, max-age=3600'
+    return response

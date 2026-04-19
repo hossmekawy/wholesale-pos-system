@@ -37,7 +37,7 @@ class Customer(models.Model):
 
     def get_total_spent(self):
         """إجمالي مشتريات العميل"""
-        return self.order_set.aggregate(total=Sum('total_amount'))['total'] or 0
+        return self.order_set.filter(items__isnull=False).distinct().aggregate(total=Sum('total_amount'))['total'] or 0
 
     def get_balance(self):
         """رصيد العميل (ما له أو ما عليه)"""
@@ -82,12 +82,12 @@ class Customer(models.Model):
         return last_order.created_at if last_order else None
 
     def highest_invoice_amount(self):
-        return self.order_set.aggregate(max_val=Max('total_amount'))['max_val'] or 0
+        return self.order_set.filter(items__isnull=False).distinct().aggregate(max_val=Max('total_amount'))['max_val'] or 0
 
     def average_purchase_frequency(self):
         """متوسط الأيام بين الزيارات"""
-        # 1. نحسب فقط الفواتير اللي فيها شراء (total_amount > 0) لتجاهل عمليات السداد فقط
-        orders = self.order_set.filter(total_amount__gt=0)
+        # 1. نحسب فقط الفواتير اللي فيها شراء (بدون مديونيات أو سداد)
+        orders = self.order_set.filter(items__isnull=False).distinct()
         
         # 2. نستخدم Aggregation للأداء والدقة
         stats = orders.aggregate(

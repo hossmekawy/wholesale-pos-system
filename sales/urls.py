@@ -4,6 +4,11 @@ from . import views
 urlpatterns = [
     # Main POS & Dashboard (Desktop)
     path('pos/', views.pos_view, name='pos_view'),
+    path('pos/drafts/save/', views.save_draft_ajax, name='save_draft_ajax'),
+    path('pos/drafts/list/', views.list_drafts_ajax, name='list_drafts_ajax'),
+    path('pos/drafts/<int:pk>/', views.get_draft_ajax, name='get_draft_ajax'),
+    path('pos/drafts/<int:pk>/delete/', views.delete_draft_ajax, name='delete_draft_ajax'),
+    path('pos/drafts/<int:pk>/print/', views.draft_invoice_view, name='draft_invoice_view'),
 
     # Mobile POS
     path('pos/mobile/', views.pos_mobile, name='pos_mobile'),
@@ -41,4 +46,6 @@ urlpatterns = [
     path('api/create-customer/', views.create_customer_ajax, name='create_customer_ajax'),
     path('api/submit-order/', views.submit_order_ajax, name='submit_order_ajax'),
     path('api/update-tailoring-status/', views.update_tailoring_status_ajax, name='update_tailoring_status_ajax'),
+    path('api/delete-order/', views.delete_order_ajax, name='delete_order_ajax'),
+    path('api/edit-order/', views.edit_order_ajax, name='edit_order_ajax'),
 ]   

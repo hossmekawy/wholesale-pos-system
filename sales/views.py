@@ -16,12 +16,12 @@ from django.template.loader import render_to_string
 from products.models import Product, Category, StockTransaction, Warehouse, WarehouseStock
 from crm.models import Customer
 from settings.models import SystemSetting
-from .models import Order, OrderItem, Expense, ReturnInvoice, ReturnItem, OtherIncome, CashSettlement
+from .models import Order, OrderItem, Expense, ReturnInvoice, ReturnItem, OtherIncome, CashSettlement, Draft
 from .forms import ExpenseForm, OtherIncomeForm, CashSettlementForm
 from shipping.models import Shipment 
 
 # --- Financial Integration Imports ---
-from .utils import record_sale_transaction
+from .utils import record_sale_transaction, get_active_shift, get_or_create_active_shift
 from financial.models import Account, Transaction, DailyShift
 
 # --- Printer Import ---
@@ -156,8 +156,8 @@ def pos_view(request):
         products_data = Product.objects.filter(is_active=True, stock_quantity__gt=0)
     # ---------------------------------
 
-    # --- Shift Info for POS Header ---
-    current_shift = DailyShift.objects.filter(employee=request.user, is_closed=False).last()
+    # Shift Info for POS Header — GLOBAL shift
+    current_shift = get_active_shift()
     shift_start_time = None
     shift_invoices_count = 0
     
@@ -169,6 +169,32 @@ def pos_view(request):
             transaction_type='SALE'
         ).count()
     
+    # --- ORDER EDITING LOGIC ---
+    editing_order_data = None
+    order_id = request.GET.get('order_id')
+    if order_id:
+        order = Order.objects.filter(id=order_id).first()
+        if order:
+            editing_order_data = {
+                'id': order.id,
+                'customer_id': order.customer.id if order.customer else None,
+                'customer_name': f"{order.customer.first_name} {order.customer.last_name}" if order.customer else "عميل نقدي",
+                'discount': float(order.discount),
+                'discount_type': order.discount_type,
+                'delivery_cost': float(order.delivery_cost),
+                'notes': order.notes,
+                'warehouse_id': order.warehouse.id if order.warehouse else (active_warehouse.id if active_warehouse else None),
+                'items': [
+                    {
+                        'id': item.product.id,
+                        'name': item.product.name,
+                        'qty': float(item.quantity),
+                        'price': float(item.price),
+                    } for item in order.items.all()
+                ]
+            }
+    # ---------------------------
+
     context = {
         'categories': categories,
         'products': products_data,
@@ -180,6 +206,8 @@ def pos_view(request):
         'shift_invoices_count': shift_invoices_count,
         'warehouses': warehouses, # List of warehouses for the dropdown
         'active_warehouse': active_warehouse, # The currently selected warehouse
+        'editing_order': editing_order_data, # For template logic
+        'editing_order_json': json.dumps(editing_order_data),  # json.dumps(None) → "null" (safe JS); never Python None
     }
     return render(request, 'sales/pos.html', context)
 
@@ -218,8 +246,8 @@ def pos_mobile(request):
         products_data = Product.objects.filter(is_active=True, stock_quantity__gt=0)
     # ----------------------------------
 
-    # Simple Shift Check
-    current_shift = DailyShift.objects.filter(employee=request.user, is_closed=False).last()
+    # Simple Shift Check — GLOBAL
+    current_shift = get_active_shift()
     
     context = {
         'categories': categories,
@@ -232,6 +260,148 @@ def pos_mobile(request):
         'active_warehouse': active_warehouse,
     }
     return render(request, 'sales/pos_mobile.html', context)
+
+
+def _serialize_cart_items(raw_items):
+    serialized_items = []
+    for item in raw_items or []:
+        product_id = item.get('id') or item.get('product_id')
+        if not product_id:
+            continue
+            
+        qty = float(item.get('quantity', 0) or 0)
+        if qty.is_integer():
+            qty = int(qty)
+            
+        serialized_items.append({
+            'id': int(product_id),
+            'name': item.get('name', ''),
+            'quantity': qty,
+            'price': float(item.get('price', 0) or 0),
+            'discount': float(item.get('discount', 0) or 0),
+        })
+    return serialized_items
+
+
+@csrf_exempt
+@login_required
+@transaction.atomic
+def save_draft_ajax(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
+
+    try:
+        data = json.loads(request.body or '{}')
+        draft_id = data.get('draft_id')
+        customer_id = data.get('customer_id')
+        warehouse_id = data.get('warehouse_id')
+        if not warehouse_id:
+            return JsonResponse({'status': 'error', 'message': 'يجب تحديد مخزن المسودة'}, status=400)
+
+        warehouse = Warehouse.objects.filter(id=warehouse_id, is_active=True).first()
+        if not warehouse:
+            return JsonResponse({'status': 'error', 'message': 'المخزن غير صالح'}, status=400)
+
+        customer = None
+        if customer_id:
+            customer = Customer.objects.filter(id=customer_id).first()
+
+        cart_data = _serialize_cart_items(data.get('items', []))
+        if not cart_data:
+            return JsonResponse({'status': 'error', 'message': 'لا يمكن حفظ مسودة فارغة'}, status=400)
+
+        discount = Decimal(str(data.get('discount', 0) or 0))
+        delivery_cost = Decimal(str(data.get('delivery_cost', 0) or 0))
+        notes = data.get('notes', '')
+
+        if draft_id:
+            draft = Draft.objects.filter(id=draft_id, user=request.user, status=Draft.STATUS_OPEN).first()
+            if not draft:
+                return JsonResponse({'status': 'error', 'message': 'المسودة غير موجودة'}, status=404)
+        else:
+            draft = Draft(user=request.user)
+
+        draft.customer = customer
+        draft.warehouse = warehouse
+        draft.cart_data = cart_data
+        draft.discount = discount
+        draft.delivery_cost = delivery_cost
+        draft.notes = notes
+        draft.status = Draft.STATUS_OPEN
+        draft.save()
+
+        return JsonResponse({
+            'status': 'success',
+            'message': 'تم حفظ المسودة بنجاح',
+            'draft': draft.to_payload(),
+            'summary': draft.to_summary(),
+        })
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+@login_required
+def list_drafts_ajax(request):
+    drafts = Draft.objects.filter(user=request.user, status=Draft.STATUS_OPEN).select_related('customer')
+    return JsonResponse({'status': 'success', 'drafts': [draft.to_summary() for draft in drafts]})
+
+
+@login_required
+def get_draft_ajax(request, pk):
+    draft = get_object_or_404(Draft, id=pk, user=request.user)
+    if draft.status != Draft.STATUS_OPEN:
+        return JsonResponse({'status': 'error', 'message': 'المسودة غير متاحة'}, status=404)
+    return JsonResponse({'status': 'success', 'draft': draft.to_payload()})
+
+
+@csrf_exempt
+@login_required
+@transaction.atomic
+def delete_draft_ajax(request, pk):
+    if request.method not in ['DELETE', 'POST']:
+        return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
+    draft = get_object_or_404(Draft, id=pk, user=request.user, status=Draft.STATUS_OPEN)
+    draft.status = Draft.STATUS_CLOSED
+    draft.save(update_fields=['status', 'updated_at'])
+    return JsonResponse({'status': 'success', 'message': 'تم حذف المسودة'})
+
+
+@login_required
+def draft_invoice_view(request, pk):
+    draft = get_object_or_404(Draft.objects.select_related('user', 'customer', 'warehouse'), id=pk, user=request.user)
+    if draft.status != Draft.STATUS_OPEN:
+        return HttpResponse("Draft not found", status=404)
+
+    style = request.GET.get('style', 'thermal')
+    if style not in ['thermal', 'a4', 'a5']:
+        style = 'thermal'
+
+    draft_items = []
+    for item in draft.cart_data or []:
+        qty = Decimal(str(item.get('quantity', 0) or 0))
+        price = Decimal(str(item.get('price', 0) or 0))
+        discount = Decimal(str(item.get('discount', 0) or 0))
+        line_total = (qty * price) - discount
+        draft_items.append({
+            'name': item.get('name', ''),
+            'quantity': qty,
+            'price': price,
+            'discount': discount,
+            'subtotal': line_total if line_total > 0 else Decimal('0'),
+        })
+
+    context = {
+        'draft': draft,
+        'draft_items': draft_items,
+        'print_style': style,
+        'sys_settings': SystemSetting.objects.first(),
+        'is_draft_invoice': True,
+        'draft_total': draft.total_amount,
+        'draft_subtotal': draft.subtotal_amount,
+    }
+    if style == 'thermal':
+        return render(request, 'sales/draft_invoice.html', context)
+    return render(request, 'sales/draft_invoice_a4.html', context)
 
 @csrf_exempt
 @login_required
@@ -248,6 +418,7 @@ def submit_order_ajax(request):
             customer_id = data.get('customer_id')
             cart_items = data.get('items', [])
             discount = Decimal(str(data.get('discount', 0)))
+            discount_type = data.get('discount_type', 'fixed')
             delivery_cost = Decimal(str(data.get('delivery_cost', 0)))
             notes = data.get('notes', '')
             
@@ -270,6 +441,7 @@ def submit_order_ajax(request):
             
             # Online Order Flag
             is_online = data.get('is_online', False)
+            linked_draft_id = data.get('linked_draft_id')
             
             # Customer handling
             customer = None
@@ -293,11 +465,14 @@ def submit_order_ajax(request):
             # --------------------------
 
             with transaction.atomic():
+                active_shift, _ = get_or_create_active_shift(request.user)
                 # Create Order
                 order = Order(
                     user=request.user,
+                    shift=active_shift,
                     customer=customer,
                     discount=discount,
+                    discount_type=discount_type,
                     delivery_cost=delivery_cost,
                     notes=notes,
                     # Payment info
@@ -351,6 +526,7 @@ def submit_order_ajax(request):
                         transaction_type='OUT',
                         quantity=qty,
                         unit_price=price,
+                        reference_number=str(order.id),
                         note=f"فاتورة مبيعات #{order.id}"
                     )
                     
@@ -401,6 +577,14 @@ def submit_order_ajax(request):
                     ]
                     Notification.objects.bulk_create(notifications_to_create)
                 # ---------------------------------
+
+                # Close linked draft if order was created from it.
+                if linked_draft_id:
+                    Draft.objects.filter(
+                        id=linked_draft_id,
+                        user=request.user,
+                        status=Draft.STATUS_OPEN
+                    ).update(status=Draft.STATUS_CLOSED)
 
             return JsonResponse({'status': 'success', 'order_id': order.id})
 
@@ -484,6 +668,9 @@ def order_list(request):
     # Date Filter
     date_from = request.GET.get('date_from')
     date_to = request.GET.get('date_to')
+    if date_from in [None, '', 'None', 'undefined']: date_from = None
+    if date_to in [None, '', 'None', 'undefined']: date_to = None
+
     if date_from:
         orders = orders.filter(created_at__date__gte=date_from)
     if date_to:
@@ -518,7 +705,12 @@ def order_list(request):
         'orders_collected': orders_collected,
         'orders_debt': orders_debt,
         'orders_count': orders_count,
-        'users': users
+        'users': users,
+        'sys_settings': SystemSetting.objects.first(),
+        'date_from': date_from,
+        'date_to': date_to,
+        'user_filter': user_id,
+        'search_query': q,
     }
     return render(request, 'sales/order_list.html', context)
 
@@ -529,6 +721,9 @@ def order_report(request):
     
     date_from = request.GET.get('date_from')
     date_to = request.GET.get('date_to')
+    if date_from in [None, '', 'None', 'undefined']: date_from = None
+    if date_to in [None, '', 'None', 'undefined']: date_to = None
+
     if date_from: orders = orders.filter(created_at__date__gte=date_from)
     if date_to: orders = orders.filter(created_at__date__lte=date_to)
     
@@ -726,11 +921,11 @@ def refund_view(request):
                     try:
                         account = Account.objects.filter(account_type='CASH_DRAWER').first()
                         if account:
-                            current_shift = DailyShift.objects.filter(employee=request.user, is_closed=False).last()
+                            current_shift = get_active_shift()
                             Transaction.objects.create(
                                 shift=current_shift,
                                 account=account,
-                                transaction_type='EXPENSE', # Treating refund as an expense/payout
+                                transaction_type='REFUND',  # FIX #7: use REFUND not EXPENSE
                                 amount=total_refund,
                                 description=f"مرتجع فاتورة #{return_invoice.id} (أصل: {invoice_id or 'بدون'})",
                                 created_by=request.user
@@ -777,7 +972,7 @@ def expense_list(request):
                     defaults={'name': 'درج الكاشير', 'balance': 0}
                 )
                 
-                current_shift = DailyShift.objects.filter(employee=request.user, is_closed=False).last()
+                current_shift = get_active_shift()  # FIX #4: global shift
                 Transaction.objects.create(
                     shift=current_shift,
                     account=account,
@@ -875,7 +1070,7 @@ def financial_statement(request):
                         defaults={'name': 'درج الكاشير', 'balance': 0}
                     )
                     
-                    current_shift = DailyShift.objects.filter(employee=request.user, is_closed=False).last()
+                    current_shift = get_active_shift()  # FIX #4: global shift
                     Transaction.objects.create(
                         shift=current_shift,
                         account=account,
@@ -999,3 +1194,293 @@ def download_invoice_pdf(request, pk):
     filename = f"Invoice_{order.id}_{size.upper()}.pdf"
     response['Content-Disposition'] = f'inline; filename="{filename}"' # 'inline' opens in browser, 'attachment' downloads
     return response
+@csrf_exempt
+@login_required
+def delete_order_ajax(request):
+    """
+    API View to handle order deletion.
+    Reverses stock, financials, and logs the action.
+    """
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            order_id = data.get('order_id')
+            reason = data.get('reason')
+            
+            if not reason:
+                return JsonResponse({'status': 'error', 'message': 'يجب ذكر سبب الحذف'})
+            
+            order = get_object_or_404(Order, id=order_id)
+            
+            with transaction.atomic():
+                # 1. Identify Warehouse for Stock Reversal
+                warehouse = order.warehouse
+                if not warehouse:
+                     from products.models import StockTransaction
+                     st = StockTransaction.objects.filter(note__icontains=f"#{order.id}").first()
+                     if st:
+                         warehouse = st.warehouse
+                
+                if not warehouse:
+                    from products.models import Warehouse
+                    warehouse = Warehouse.objects.filter(is_active=True, is_sales_point=True).first()
+                
+                # 2. Reverse Stock
+                from products.models import WarehouseStock, StockTransaction
+                for item in order.items.all():
+                    ws, _ = WarehouseStock.objects.get_or_create(warehouse=warehouse, product=item.product)
+                    ws.quantity += item.quantity
+                    ws.save()
+                    
+                    # Delete the original `OUT` transaction so it doesn't show in the sold items list
+                    StockTransaction.objects.filter(
+                        product=item.product,
+                        transaction_type='OUT',
+                        note__icontains=f"#{order.id}"
+                    ).delete()
+                    
+                    StockTransaction.objects.create(
+                        product=item.product,
+                        warehouse=warehouse,
+                        transaction_type='RET',
+                        quantity=item.quantity,
+                        reference_number=str(order.id),
+                        note=f"إلغاء فاتورة مبيعات #{order.id} - السبب: {reason}"
+                    )
+                
+                # 3. Reverse Financials
+                from .utils import reverse_order_financials
+                reverse_order_financials(order, request.user, reason)
+                
+                # 4. Create Audit Log
+                try:
+                    from accounts.models import UserActivityLog
+                    UserActivityLog.objects.create(
+                        user=request.user,
+                        action_type='DELETE',
+                        module='sales',
+                        description=f"حذف فاتورة مبيعات #{order.id} - السبب: {reason}",
+                        before_data={
+                            'order_id': order.id,
+                            'total': float(order.total_amount),
+                            'customer': str(order.customer),
+                            'items': [{'p': i.product.name, 'q': float(i.quantity)} for i in order.items.all()]
+                        }
+                    )
+                except Exception:
+                    pass # Audit log failure shouldn't block deletion
+                
+                # 5. Notify Superusers
+                try:
+                    from django.contrib.auth.models import User
+                    from notifications.models import Notification
+                    superusers = User.objects.filter(is_superuser=True)
+                    for su in superusers:
+                        Notification.objects.create(
+                            recipient=su,
+                            title="حذف فاتورة مبيعات",
+                            message=f"قام {request.user.first_name} بحذف الفاتورة #{order.id}. السبب: {reason}",
+                            created_by=request.user
+                        )
+                except Exception:
+                    pass
+                
+                # 5b. Send Email Alert
+                try:
+                    from .email_utils import send_alert_email
+                    from django.template.loader import render_to_string
+                    from django.utils.timezone import localtime
+                    html_body = render_to_string('emails/order_edited.html', {
+                        'action': 'DELETE',
+                        'order_id': order.id,
+                        'customer_name': order.customer.name if order.customer else 'عميل نقدي',
+                        'user_name': request.user.get_full_name() or request.user.username,
+                        'timestamp': localtime().strftime('%Y-%m-%d %H:%M:%S'),
+                        'reason': reason,
+                        'total': float(order.total_amount),
+                        'items': [{'p': i.product.name, 'q': float(i.quantity)} for i in order.items.all()]
+                    })
+                    send_alert_email(f"تنبيه حذف فاتورة #{order.id}", html_body)
+                except Exception:
+                    pass
+                
+                
+                # 6. Delete Order
+                order.delete()
+                
+            return JsonResponse({'status': 'success', 'message': 'تم حذف الفاتورة وعكس الحركات المالية والكميات'})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)})
+    
+    return JsonResponse({'status': 'error', 'message': 'Invalid Request Method'})
+
+@login_required
+@transaction.atomic
+def edit_order_ajax(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Invalid Method'}, status=400)
+    
+    try:
+        data = json.loads(request.body)
+        order_id = data.get('order_id')
+        if not order_id:
+             return JsonResponse({'status': 'error', 'message': 'Order ID missing'}, status=400)
+             
+        order = Order.objects.select_for_update().get(id=order_id)
+        
+        # 1. Financial Reversal (Silently revert and destroy old duplicated logs)
+        from .utils import record_sale_transaction
+        from financial.models import Account, Transaction
+        from django.db.models import F
+
+        old_trans = Transaction.objects.filter(description__contains=f"أوردر رقم #{order.id}")
+        for t in old_trans:
+            if t.transaction_type in ['EXPENSE', 'WITHDRAWAL', 'SUPPLIER_PAYMENT', 'REFUND']:
+                Account.objects.filter(pk=t.account_id).update(balance=F('balance') + t.amount)
+            elif t.transaction_type in ['INCOME', 'DEPOSIT', 'SALE']:
+                Account.objects.filter(pk=t.account_id).update(balance=F('balance') - t.amount)
+            t.delete()
+        
+        # 2. Stock Restoration
+        # Use the order's warehouse or primary warehouse
+        old_warehouse = order.warehouse or Warehouse.objects.filter(is_sales_point=True).first()
+        for item in order.items.all():
+            ws, _ = WarehouseStock.objects.get_or_create(product=item.product, warehouse=old_warehouse)
+            ws.quantity += item.quantity
+            ws.save()
+
+        # Delete old StockTransactions (OUT & RET) linked to this order to avoid duplication
+        StockTransaction.objects.filter(
+            transaction_type__in=['OUT', 'RET'],
+            reference_number=str(order.id)
+        ).delete()
+        # 3. Clear Old Items
+        order.items.all().delete()
+        
+        # 4. Update Order Metadata
+        customer_id = data.get('customer_id')
+        if customer_id:
+            order.customer = Customer.objects.get(id=customer_id)
+        else:
+            order.customer = None
+            
+        order.discount = Decimal(str(data.get('discount', 0)))
+        order.discount_type = data.get('discount_type', 'fixed')
+        order.delivery_cost = Decimal(str(data.get('delivery_cost', 0)))
+        order.notes = data.get('notes', '')
+        order.is_online = data.get('is_online', False)
+        
+        # Update Payment Fields
+        order.cash_paid = Decimal(str(data.get('cash_paid', 0)))
+        order.wallet_paid = Decimal(str(data.get('wallet_paid', 0)))
+        order.instapay_paid = Decimal(str(data.get('instapay_paid', 0)))
+        
+        new_wh_id = data.get('warehouse_id')
+        if new_wh_id:
+            order.warehouse = Warehouse.objects.get(id=new_wh_id)
+        
+        # 5. Process New Items & Deduct Stock
+        total_amount = Decimal('0')
+        new_items = data.get('items', [])
+        for it in new_items:
+            product = Product.objects.get(id=it['id'])
+            qty = Decimal(str(it['quantity']))
+            price = Decimal(str(it['price']))
+            
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                quantity=qty,
+                price=price
+            )
+            total_amount += (qty * price)
+            
+            # Deduct from (potentially new) warehouse
+            new_wh = order.warehouse or old_warehouse
+            ws, _ = WarehouseStock.objects.get_or_create(product=product, warehouse=new_wh)
+            ws.quantity -= qty
+            ws.save()
+            StockTransaction.objects.create(
+                product=product,
+                warehouse=new_wh,
+                transaction_type='OUT',
+                quantity=qty,
+                reference_number=str(order.id),
+                note=f"تخصيم تعديل فاتورة #{order.id}"
+            )
+            
+        order.subtotal_amount = total_amount
+        final_total = total_amount - order.discount + order.delivery_cost
+        if final_total < Decimal('0'):
+            final_total = Decimal('0')
+        order.total_amount = final_total
+        order.received_amount = order.cash_paid + order.wallet_paid + order.instapay_paid
+        order.save()
+
+        linked_draft_id = data.get('linked_draft_id')
+        if linked_draft_id:
+            Draft.objects.filter(
+                id=linked_draft_id,
+                user=request.user,
+                status=Draft.STATUS_OPEN
+            ).update(status=Draft.STATUS_CLOSED)
+        
+        # 6. Record New Financials
+        record_sale_transaction(order, request.user)
+        
+        # 7. Log Activity
+        try:
+            from accounts.models import UserActivityLog
+            UserActivityLog.objects.create(
+                user=request.user,
+                action_type='UPDATE',
+                module='sales',
+                description=f"تعديل الفاتورة #{order.id} - الإجمالي الجديد: {total_amount}",
+                after_data={
+                    'order_id': order.id,
+                    'total': float(total_amount),
+                    'items': [{'p': it['name'], 'q': float(it['quantity'])} for it in new_items]
+                }
+            )
+        except Exception:
+            pass
+        
+        # 8. Notify Superusers
+        try:
+            from django.contrib.auth.models import User
+            from notifications.models import Notification
+            superusers = User.objects.filter(is_superuser=True)
+            for su in superusers:
+                Notification.objects.create(
+                    recipient=su,
+                    title="تعديل فاتورة مبيعات",
+                    message=f"قام {request.user.first_name} بتعديل الفاتورة #{order.id}. الإجمالي الجديد: {total_amount}",
+                    created_by=request.user
+                )
+        except Exception:
+            pass
+
+        # 8b. Send Email Alert
+        try:
+            from .email_utils import send_alert_email
+            from django.template.loader import render_to_string
+            from django.utils.timezone import localtime
+            html_body = render_to_string('emails/order_edited.html', {
+                'action': 'EDIT',
+                'order_id': order.id,
+                'customer_name': order.customer.name if order.customer else 'عميل نقدي',
+                'user_name': request.user.get_full_name() or request.user.username,
+                'timestamp': localtime().strftime('%Y-%m-%d %H:%M:%S'),
+                'total': float(total_amount),
+                'items': [{'p': it['name'], 'q': float(it['quantity'])} for it in new_items]
+            })
+            send_alert_email(f"تنبيه تعديل فاتورة #{order.id}", html_body)
+        except Exception:
+            pass
+        
+        return JsonResponse({'status': 'success', 'message': 'تم تحديث الفاتورة بنجاح', 'order_id': order.id})
+        
+    except Order.DoesNotExist:
+        return JsonResponse({'status': 'error', 'message': 'الفاتورة غير موجودة'}, status=404)
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': f"خطأ: {str(e)}"}, status=500)

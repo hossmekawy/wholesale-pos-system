@@ -5,36 +5,44 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+def get_active_shift():
+    """
+    Returns the currently open shift, or None if no shift is open.
+    Does NOT auto-create a shift.
+    """
+    return DailyShift.objects.filter(is_closed=False).last()
+
+
 def get_or_create_active_shift(user):
     """
-    Get the active shift for the user, or create one if none exists.
+    Returns the currently open shift.
+    If no shift is open, automatically opens a new one for `user`.
+    This is called on every POS transaction so that cashiers don't need
+    to manually open a shift before making a sale.
     """
-    current_shift = DailyShift.objects.filter(employee=user, is_closed=False).last()
-    
-    if not current_shift:
-        # Create a new shift automatically
-        # We need to determine the start balance. Ideally, it's the current drawer balance.
-        cash_drawer = Account.objects.filter(account_type='CASH_DRAWER').first()
-        start_balance = cash_drawer.balance if cash_drawer else Decimal('0.00')
-        
-        current_shift = DailyShift.objects.create(
-            employee=user,
-            start_time=timezone.now(),
-            start_balance=start_balance
-        )
-        print(f"Auto-started new shift #{current_shift.id} for user {user.username}")
-        
-    return current_shift
+    shift = DailyShift.objects.filter(is_closed=False).last()
+    if shift:
+        return shift, False  # (shift, created)
+
+    # Auto-open a new shift
+    shift = DailyShift.objects.create(
+        employee=user,
+        start_balance=0,
+    )
+    logger.info(f"Auto-opened shift #{shift.id} for user '{user.username}' on POS transaction.")
+    return shift, True  # (shift, created)
 
 def record_sale_transaction(order, user):
     """
     Creates financial transactions for a newly created order.
     Handles split payments (Cash, Wallet, InstaPay) by creating separate transactions.
-    Automatically starts a shift if one is not active.
+    Auto-opens a shift if none is currently active.
     """
     try:
-        # Get or create active shift
-        current_shift = get_or_create_active_shift(user)
+        # Get active shift — auto-create one if none is open
+        current_shift, shift_created = get_or_create_active_shift(user)
+        if shift_created:
+            logger.info(f"Shift #{current_shift.id} was auto-created for Order #{order.id}")
 
         # Define payment components to check
         # (Amount, Account Type, Default Name)
@@ -92,3 +100,36 @@ def record_sale_transaction(order, user):
     except Exception as e:
         print(f"CRITICAL ERROR recording financial transaction for Order {order.id}: {e}")
         logger.error(f"Failed to record financial transaction: {e}")
+def reverse_order_financials(order, user, reason=""):
+    """
+    Reverses all financial transactions linked to an order.
+    Creates new transactions with type REFUND to balance the books.
+    """
+    try:
+        from financial.models import Account, Transaction
+        current_shift = get_active_shift()
+        
+        reversals = [
+            (order.cash_paid, 'CASH_DRAWER', 'درج الكاشير'),
+            (order.wallet_paid, 'VODAFONE_CASH', 'محفظة فودافون كاش'),
+            (order.instapay_paid, 'INSTAPAY', 'إنستا باي'),
+        ]
+        
+        for amount, acc_type, acc_name in reversals:
+            if amount and amount > 0:
+                account = Account.objects.filter(account_type=acc_type).first()
+                if not account:
+                     account = Account.objects.create(name=acc_name, account_type=acc_type, balance=0, is_active=True)
+                
+                Transaction.objects.create(
+                    shift=current_shift,
+                    account=account,
+                    transaction_type='REFUND',
+                    amount=amount,
+                    description=f"إلغاء أوردر رقم #{order.id} - السبب: {reason}",
+                    created_by=user
+                )
+        return True
+    except Exception as e:
+        logger.error(f"Failed to reverse financials for Order {order.id}: {e}")
+        return False

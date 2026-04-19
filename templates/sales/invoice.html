@@ -336,11 +336,6 @@
                         {% endif %}
                     </span>
                 </div>
-                {% if order.customer and order.customer.phone %}
-                <div class="flex gap-2 justify-end text-xs text-gray-500">
-                    <span class="num">{{ order.customer.phone }}</span>
-                </div>
-                {% endif %}
             </div>
         </div>
 
@@ -416,15 +411,19 @@
                     <span class="num">{{ order.total_amount }}</span>
                 </div>
 
-                <!-- Payment Details inside box for A4, inline for Thermal -->
+                <!-- Payment Details -->
                 <div class="pt-2 mt-2 border-t border-gray-300">
-                    <div class="flex justify-between text-xs"><span>طريقة الدفع:</span><span class="font-bold">{{
-                            order.get_payment_method_display }}</span></div>
-                    <div class="flex justify-between text-sm mt-1"><span>المدفوع:</span><span class="num font-bold">{{
-                            order.received_amount }}</span></div>
+                    <div class="flex justify-between text-sm mt-1"><span>المدفوع:</span><span class="num font-bold">{{ order.received_amount }}</span></div>
+                    {% if order.payment_method == 'custom' %}
+                        <div class="flex justify-between text-xs mt-1"><span>طريقة الدفع:</span><span class="font-bold">مقسم (Split)</span></div>
+                        {% if order.cash_paid > 0 %}<div class="flex justify-between text-xs pr-4 text-gray-600"><span>- نقدي:</span><span class="num">{{ order.cash_paid }}</span></div>{% endif %}
+                        {% if order.wallet_paid > 0 %}<div class="flex justify-between text-xs pr-4 text-gray-600"><span>- فودافون كاش:</span><span class="num">{{ order.wallet_paid }}</span></div>{% endif %}
+                        {% if order.instapay_paid > 0 %}<div class="flex justify-between text-xs pr-4 text-gray-600"><span>- إنستا باي:</span><span class="num">{{ order.instapay_paid }}</span></div>{% endif %}
+                    {% else %}
+                        <div class="flex justify-between text-xs mt-1"><span>طريقة الدفع:</span><span class="font-bold">{{ order.get_payment_method_display }}</span></div>
+                    {% endif %}
                     {% if order.remaining_amount > 0 %}
-                    <div class="flex justify-between text-sm text-red-600 font-bold mt-1"><span>المتبقي
-                            (عليه):</span><span class="num">{{ order.remaining_amount }}</span></div>
+                    <div class="flex justify-between text-sm text-red-600 font-bold mt-1"><span>المتبقي (عليه):</span><span class="num">{{ order.remaining_amount }}</span></div>
                     {% endif %}
                 </div>
             </div>

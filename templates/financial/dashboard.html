@@ -21,6 +21,9 @@
             <a href="{% url 'financial:shift_history' %}" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all duration-300 font-bold shadow-sm">
                 <i class="fas fa-history text-gray-500 ms-2"></i> سجل الشيفتات
             </a>
+            <a href="{% url 'financial:withdrawal' %}" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-orange-50 text-orange-600 border border-orange-100 rounded-xl hover:bg-orange-600 hover:text-white transition-all duration-300 font-bold shadow-sm hover:shadow-md">
+                <i class="fas fa-hand-holding-usd ms-2"></i> سحب
+            </a>
             <a href="{% url 'financial:add_transaction' %}?type=EXPENSE" class="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-600 hover:text-white transition-all duration-300 font-bold shadow-sm hover:shadow-md">
                 <i class="fas fa-arrow-up transform rotate-45 ms-2"></i> تسجيل مصروف
             </a>
@@ -107,9 +110,9 @@
                     <h5 class="font-bold text-gray-800 text-lg">الحسابات والمحافظ</h5>
                     <p class="text-gray-400 text-sm">أرصدة جميع الحسابات المسجلة بالنظام</p>
                 </div>
-                <!-- Add Account Button -->
-                <a href="{% url 'admin:financial_account_add' %}" target="_blank" class="inline-flex items-center px-4 py-2 bg-gray-50 text-gray-700 rounded-lg hover:bg-gray-100 border border-gray-200 transition text-sm font-bold group">
-                    <i class="fas fa-plus text-teal-500 group-hover:text-teal-600 ms-2 transition-colors"></i> إضافة حساب
+                <!-- Add Account Button — FIX #15: use proper URL not admin -->
+                <a href="{% url 'financial:account_list' %}" class="inline-flex items-center px-4 py-2 bg-gray-50 text-gray-700 rounded-lg hover:bg-gray-100 border border-gray-200 transition text-sm font-bold group">
+                    <i class="fas fa-cog text-teal-500 group-hover:text-teal-600 ms-2 transition-colors"></i> إدارة الحسابات
                 </a>
             </div>
             

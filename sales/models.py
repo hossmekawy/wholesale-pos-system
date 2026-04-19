@@ -1,7 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
-from products.models import Product
+from products.models import Product, Warehouse
 from crm.models import Customer
+from decimal import Decimal
 
 class Order(models.Model):
     # Payment methods for backward compatibility or primary method
@@ -23,12 +24,20 @@ class Order(models.Model):
         ('delivered', 'تم التسليم للعميل'),
     ]
 
+    DISCOUNT_TYPE_CHOICES = [
+        ('fixed', 'مبلغ ثابت'),
+        ('percent', 'نسبة مئوية'),
+    ]
+
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="الموظف")
+    shift = models.ForeignKey('financial.DailyShift', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders', verbose_name="الشيفت")
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="العميل")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="المخزن")
     
     # Financials
     subtotal_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="المجموع الفرعي")
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الخصم")
+    discount_type = models.CharField(max_length=10, choices=DISCOUNT_TYPE_CHOICES, default='fixed', verbose_name="نوع الخصم")
     delivery_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="تكلفة التوصيل")
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الإجمالي النهائي")
     received_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="المبلغ المدفوع")
@@ -63,6 +72,129 @@ class Order(models.Model):
     def remaining_amount(self):
         # Remaining amount to be paid (COD or Debt)
         return self.total_amount - self.received_amount
+
+    @property
+    def total_pieces(self):
+        """Calculates total quantity of all items in the order."""
+        return sum(item.quantity for item in self.items.all())
+
+    @property
+    def payment_details_display(self):
+        """Returns a string describing the payment breakdown."""
+        if self.payment_method != 'custom':
+            return self.get_payment_method_display()
+        
+        parts = []
+        if self.cash_paid > 0:
+            parts.append(f"نقدي: {self.cash_paid:g}")
+        if self.wallet_paid > 0:
+            parts.append(f"محفظة: {self.wallet_paid:g}")
+        if self.instapay_paid > 0:
+            parts.append(f"Instapay: {self.instapay_paid:g}")
+        
+        return " / ".join(parts) if parts else self.get_payment_method_display()
+
+
+
+
+class Draft(models.Model):
+    STATUS_OPEN = 'open'
+    STATUS_CLOSED = 'closed'
+    STATUS_CHOICES = [
+        (STATUS_OPEN, 'مفتوحة'),
+        (STATUS_CLOSED, 'مغلقة'),
+    ]
+
+    name = models.CharField(max_length=255, blank=True, verbose_name="اسم المسودة")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='pos_drafts', verbose_name="الموظف")
+    customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="العميل")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, verbose_name="المخزن")
+    cart_data = models.JSONField(default=list, verbose_name="بيانات السلة")
+    delivery_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="تكلفة التوصيل")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الخصم")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_OPEN, verbose_name="الحالة")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="آخر تحديث")
+
+    class Meta:
+        ordering = ['-updated_at', '-id']
+
+    def __str__(self):
+        return self.name or f"مسودة #{self.id}"
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new and not self.name:
+            self.name = f"مسودة #{self.id} - {self.created_at.strftime('%d/%m/%Y %H:%M')}"
+            super().save(update_fields=['name'])
+
+    @property
+    def items_count(self):
+        total_items = Decimal('0')
+        for item in self.cart_data or []:
+            qty = Decimal(str(item.get('quantity', 0) or 0))
+            total_items += qty
+        return float(total_items)
+
+    @property
+    def subtotal_amount(self):
+        subtotal = Decimal('0')
+        for item in self.cart_data or []:
+            qty = Decimal(str(item.get('quantity', 0) or 0))
+            price = Decimal(str(item.get('price', 0) or 0))
+            subtotal += qty * price
+        return subtotal
+
+    @property
+    def total_amount(self):
+        total = self.subtotal_amount - self.discount + self.delivery_cost
+        if total < 0:
+            return Decimal('0')
+        return total
+
+    def to_summary(self):
+        customer_name = "عميل نقدي (قطاعي)"
+        if self.customer:
+            customer_name = f"{self.customer.first_name} {self.customer.last_name}".strip() or "عميل"
+        return {
+            'id': self.id,
+            'name': self.name,
+            'customer_name': customer_name,
+            'items_count': self.items_count,
+            'total_amount': float(self.total_amount),
+            'saved_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S'),
+        }
+
+    def to_payload(self):
+        customer_name = "عميل نقدي (قطاعي)"
+        customer_type = 'retail'
+        customer_address = ''
+        if self.customer:
+            customer_name = f"{self.customer.first_name} {self.customer.last_name}".strip() or "عميل"
+            customer_type = self.customer.customer_type or 'retail'
+            customer_address = self.customer.address or ''
+        return {
+            'id': self.id,
+            'name': self.name,
+            'customer_id': self.customer_id,
+            'customer_name': customer_name,
+            'customer_type': customer_type,
+            'customer_address': customer_address,
+            'warehouse_id': self.warehouse_id,
+            'warehouse_name': self.warehouse.name if self.warehouse_id else '',
+            'cart_data': self.cart_data or [],
+            'delivery_cost': float(self.delivery_cost),
+            'discount': float(self.discount),
+            'notes': self.notes or '',
+            'status': self.status,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S'),
+            'total_amount': float(self.total_amount),
+            'subtotal_amount': float(self.subtotal_amount),
+            'items_count': self.items_count,
+        }
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, related_name='items', on_delete=models.CASCADE)

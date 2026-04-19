@@ -132,7 +132,9 @@
         document.body.style.cursor = 'wait';
         
         try {
-            const response = await fetch(`/audit/get-stocks/${warehouseId}/`);
+            // Using a dynamic URL by replacing a placeholder to ensure correct prefixing
+            const urlTemplate = "{% url 'get_warehouse_stocks_ajax' 0 %}".replace('0', warehouseId);
+            const response = await fetch(urlTemplate);
             const data = await response.json();
             
             if (data.success) {

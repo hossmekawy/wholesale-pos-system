@@ -254,9 +254,10 @@
                 <tr>
                     <th style="width: 15%;">رقم الفاتورة</th>
                     {% if style == 'a4' %}<th>العميل</th>{% endif %}
-                    <th style="width: 25%;">الإجمالي</th>
-                    <th style="width: 25%;">المدفوع</th>
-                    <th style="width: 25%;">المتبقي</th>
+                    <th style="width: 25%;">طريقة الدفع</th>
+                    <th style="width: 20%;">الإجمالي</th>
+                    <th style="width: 20%;">المدفوع</th>
+                    <th style="width: 20%;">المتبقي</th>
                 </tr>
             </thead>
             <tbody>
@@ -264,6 +265,7 @@
                 <tr>
                     <td>#{{ order.id }}</td>
                     {% if style == 'a4' %}<td>{{ order.customer.first_name }} {{ order.customer.last_name }}</td>{% endif %}
+                    <td style="font-size: 0.9em; color: #555;">{{ order.payment_details_display }}</td>
                     <td>{{ order.total_amount|intcomma }}</td>
                     <td>{{ order.received_amount|intcomma }}</td>
                     <td>{{ order.remaining_amount|intcomma }}</td>
@@ -281,6 +283,22 @@
                 <span>إجمالي التحصيل:</span>
                 <span>{{ total_collected|intcomma }}</span>
             </div>
+            <div class="total-row" style="font-size: 0.9em; padding-right: 20px; color: #555;">
+                <span>↳ نقدي (كاش):</span>
+                <span>{{ total_collected_cash|intcomma }}</span>
+            </div>
+            {% if total_collected_wallet > 0 %}
+            <div class="total-row" style="font-size: 0.9em; padding-right: 20px; color: #555;">
+                <span>↳ فودافون كاش/محفظة:</span>
+                <span>{{ total_collected_wallet|intcomma }}</span>
+            </div>
+            {% endif %}
+            {% if total_collected_instapay > 0 %}
+            <div class="total-row" style="font-size: 0.9em; padding-right: 20px; color: #555;">
+                <span>↳ إنستا باي (InstaPay):</span>
+                <span>{{ total_collected_instapay|intcomma }}</span>
+            </div>
+            {% endif %}
             <div class="total-row" style="color: {% if style == 'a4' %}#c0392b{% else %}#000{% endif %};">
                 <span>مبيعات آجلة (لم تحصل):</span>
                 <span>{{ total_deferred|intcomma }}</span>
@@ -314,7 +332,39 @@
 
         {% if style == 'a4' %}<div style="margin-bottom: 30px;"></div>{% else %}<hr style="border-style: dashed; margin: 10px 0;">{% endif %}
 
-        <h4>3. تصفية الخزينة (الدرج)</h4>
+        <h4>3. المسحوبات والمرتجعات</h4>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th style="width: 70%;">البيان</th>
+                    <th style="width: 30%;">القيمة</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in withdrawals %}
+                <tr>
+                    <td>{{ w.description }}</td>
+                    <td>{{ w.amount|intcomma }}</td>
+                </tr>
+                {% endfor %}
+                {% for r in refunds %}
+                <tr>
+                    <td>مرتجع: {{ r.description }}</td>
+                    <td>{{ r.amount|intcomma }}</td>
+                </tr>
+                {% endfor %}
+                {% if not withdrawals and not refunds %}
+                <tr><td colspan="2" class="text-center">لا توجد مسحوبات أو مرتجعات</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+        <div class="total-row font-bold text-right" style="padding: 5px;">
+            <span>مسحوبات: {{ total_withdrawals|intcomma }} | مرتجعات: {{ total_refunds|intcomma }}</span>
+        </div>
+
+        {% if style == 'a4' %}<div style="margin-bottom: 30px;"></div>{% else %}<hr style="border-style: dashed; margin: 10px 0;">{% endif %}
+
+        <h4>4. تصفية الخزينة (الدرج)</h4>
         <div class="totals-box">
             <div class="total-row">
                 <span>رصيد بداية الشيفت:</span>
@@ -327,6 +377,14 @@
             <div class="total-row">
                 <span>(-) إجمالي المصروفات:</span>
                 <span>{{ total_expenses|intcomma }}</span>
+            </div>
+            <div class="total-row">
+                <span>(-) المسحوبات:</span>
+                <span>{{ total_withdrawals|intcomma }}</span>
+            </div>
+            <div class="total-row">
+                <span>(-) المرتجعات:</span>
+                <span>{{ total_refunds|intcomma }}</span>
             </div>
             
             {% if style == 'a4' %}<hr style="margin: 15px 0; border-color: #ddd;">{% else %}<hr style="border-style: solid; border-width: 1px;">{% endif %}

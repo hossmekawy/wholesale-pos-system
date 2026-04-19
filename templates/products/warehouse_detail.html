@@ -16,6 +16,12 @@
         user-select: none;
         font-size: 13px;
         font-weight: 700;
+        transition: all 0.2s;
+    }
+
+    .ut-wrap:hover {
+        border-color: #cbd5e1;
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     }
 
     .ut-track {
@@ -59,157 +65,249 @@
     .ut-track.active~#lbl-pkg {
         color: #d97706;
     }
+
+    /* Scrollbar styling for tables */
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
 </style>
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-    <!-- Header -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div class="flex items-center gap-3">
-            <a href="{% url 'warehouse_list' %}"
-                class="p-2 bg-white border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 transition">
-                <i class="fas fa-arrow-right"></i>
-            </a>
-            <div>
-                <h1 class="text-2xl font-bold text-gray-900">{{ warehouse.name }}</h1>
-                <p class="text-sm text-gray-500">{{ warehouse.address|default:"لا يوجد عنوان مسجل" }}</p>
-            </div>
-        </div>
-        <div class="flex gap-2 flex-wrap items-center">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
 
-            <!-- Unit Toggle -->
-            <div class="ut-wrap" onclick="toggleUnit()">
-                <span id="lbl-pcs">قطعة</span>
-                <div class="ut-track" id="ut-track">
-                    <div class="ut-thumb"></div>
+    <!-- Header Section -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
+            <div class="flex items-start gap-4">
+                <a href="{% url 'warehouse_list' %}"
+                    class="mt-1 flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-xl bg-gray-50 border border-gray-200 text-gray-500 hover:text-teal-600 hover:bg-teal-50 hover:border-teal-200 transition-colors">
+                    <i class="fas fa-arrow-right"></i>
+                </a>
+                <div>
+                    <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
+                        {{ warehouse.name }}
+                        {% if warehouse.is_active %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                            نشط
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                            غير نشط
+                        </span>
+                        {% endif %}
+                    </h1>
+                    <p class="text-sm text-gray-500 mt-2 flex items-center gap-2">
+                        <i class="fas fa-map-marker-alt text-gray-400"></i>
+                        {{ warehouse.address|default:"لا يوجد عنوان مسجل" }}
+                    </p>
                 </div>
-                <span id="lbl-pkg">📦 شيكارة</span>
             </div>
+            <div class="flex gap-3 flex-wrap items-center">
+                <!-- Unit Toggle -->
+                <div class="ut-wrap" onclick="toggleUnit()">
+                    <span id="lbl-pcs">قطعة</span>
+                    <div class="ut-track" id="ut-track">
+                        <div class="ut-thumb"></div>
+                    </div>
+                    <span id="lbl-pkg">📦 شيكارة</span>
+                </div>
 
-            <a href="{% url 'stock_transfer' %}?from={{ warehouse.id }}"
-                class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
-                <i class="fas fa-exchange-alt ml-2"></i>
-                نقل مخزون
-            </a>
-            <a href="{% url 'warehouse_update' warehouse.pk %}"
-                class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
-                <i class="fas fa-edit ml-2"></i>
-                تعديل
-            </a>
-        </div>
-    </div>
+                <div class="flex gap-2">
+                    <a href="{% url 'warehouse_export_excel' warehouse.pk %}" title="تحميل إكسيل"
+                        class="inline-flex items-center justify-center w-10 h-10 border border-green-200 rounded-xl shadow-sm text-green-700 bg-green-50 hover:bg-green-100 transition-colors">
+                        <i class="fas fa-file-excel"></i>
+                    </a>
+                    <a href="{% url 'warehouse_print' warehouse.pk 'a4' %}" target="_blank" title="طباعة A4"
+                        class="inline-flex items-center justify-center w-10 h-10 border border-gray-300 rounded-xl shadow-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors">
+                        <i class="fas fa-print"></i>
+                    </a>
+                    <a href="{% url 'warehouse_print' warehouse.pk 'a5' %}" target="_blank" title="طباعة A5"
+                        class="inline-flex items-center justify-center w-10 h-10 border border-gray-300 rounded-xl shadow-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors">
+                        <span class="text-xs font-bold mt-1">A5</span>
+                    </a>
+                    <a href="{% url 'warehouse_print' warehouse.pk 'thermal' %}" target="_blank" title="طباعة ريسيت (72مم)"
+                        class="inline-flex items-center justify-center w-10 h-10 border border-gray-300 rounded-xl shadow-sm text-gray-700 bg-white hover:bg-gray-50 transition-colors text-xs">
+                        <i class="fas fa-receipt"></i>
+                    </a>
+                </div>
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-        <div class="bg-white overflow-hidden shadow rounded-lg border-r-4 border-teal-500">
-            <div class="px-4 py-5 sm:p-6">
-                <dt class="text-sm font-medium text-gray-500 truncate">عدد الأصناف</dt>
-                <dd class="mt-1 text-3xl font-semibold text-gray-900">{{ stocks.count }}</dd>
+                <a href="{% url 'stock_transfer' %}?from={{ warehouse.id }}"
+                    class="inline-flex items-center px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 border border-transparent rounded-xl shadow-sm text-sm font-semibold text-white transition-all transform hover:-translate-y-0.5">
+                    <i class="fas fa-exchange-alt ml-2"></i>
+                    نقل مخزون
+                </a>
+                <a href="{% url 'warehouse_update' warehouse.pk %}"
+                    class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-xl shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors">
+                    <i class="fas fa-edit ml-2"></i>
+                    تعديلات
+                </a>
             </div>
         </div>
-        <div class="bg-white overflow-hidden shadow rounded-lg border-r-4 border-blue-500">
-            <div class="px-4 py-5 sm:p-6">
-                <dt class="text-sm font-medium text-gray-500 truncate">الحالة</dt>
-                <dd class="mt-1 text-xl font-semibold text-gray-900">
-                    {% if warehouse.is_active %}
-                    <span class="text-green-600"><i class="fas fa-check-circle"></i> نشط</span>
-                    {% else %}
-                    <span class="text-red-600"><i class="fas fa-times-circle"></i> غير نشط</span>
-                    {% endif %}
-                </dd>
+
+        <!-- Quick Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
+            <div>
+                <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">عدد الأصناف المتوفرة</dt>
+                <dd class="mt-1 text-2xl font-bold text-gray-900">{{ stocks.count }}</dd>
             </div>
-        </div>
-        <div class="bg-white overflow-hidden shadow rounded-lg border-r-4 border-purple-500">
-            <div class="px-4 py-5 sm:p-6">
-                <dt class="text-sm font-medium text-gray-500 truncate">نقطة بيع مباشر</dt>
-                <dd class="mt-1 text-xl font-semibold text-gray-900">
+            <div>
+                <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">إجمالي حركات المخزن</dt>
+                <dd class="mt-1 text-2xl font-bold text-gray-900">{{ transactions|length }} <span class="text-sm font-normal text-gray-500">حركة حديثة</span></dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">نقطة بيع مباشر (كاشير)</dt>
+                <dd class="mt-1 text-lg font-semibold {% if warehouse.is_sales_point %}text-purple-600{% else %}text-gray-500{% endif %}">
                     {% if warehouse.is_sales_point %}
-                    <span class="text-purple-600">نعم (يظهر في الكاشير)</span>
+                    <i class="fas fa-desktop ml-1"></i> نعم
                     {% else %}
-                    <span class="text-gray-500">لا (مخزن فقط)</span>
+                    لا
                     {% endif %}
                 </dd>
             </div>
         </div>
     </div>
 
-    <!-- Search -->
-    <div class="mb-4">
-        <form method="get" class="relative">
-            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
-                <i class="fas fa-search"></i>
+    <!-- Top Selling Products Showcase -->
+    {% if top_sold_items %}
+    <div>
+        <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <i class="fas fa-star text-yellow-500"></i> أكثر 5 أصناف مبيعاً
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {% for top in top_sold_items %}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow relative overflow-hidden group">
+                <div class="absolute inset-0 bg-gradient-to-br from-yellow-50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div class="relative z-10 flex flex-col h-full">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-yellow-100 text-yellow-600 font-bold text-xs ring-4 ring-white shadow-sm">
+                            #{{ forloop.counter }}
+                        </span>
+                        <div class="text-xs font-medium text-gray-400 bg-gray-100 px-2 py-1 rounded-md">{{ top.sku }}</div>
+                    </div>
+                    <a href="{% url 'product_detail' top.id %}" class="font-bold text-gray-900 text-sm mb-1 hover:text-teal-600 line-clamp-2" title="{{ top.name }}">
+                        {{ top.name }}
+                    </a>
+                    <div class="mt-auto pt-3 border-t border-gray-50 flex items-center justify-between">
+                        <span class="text-xs text-gray-500">الكمية المباعة</span>
+                        <span class="font-bold text-yellow-600">{{ top.sold_qty|floatformat:2 }}</span>
+                    </div>
+                </div>
             </div>
-            <input type="text" name="search" value="{{ request.GET.search }}"
-                class="block w-full pr-10 pl-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-teal-500 focus:border-teal-500 sm:text-sm"
-                placeholder="بحث باسم المنتج أو الكود داخل هذا المخزن...">
-        </form>
+            {% endfor %}
+        </div>
     </div>
+    {% endif %}
 
-    <!-- Stock Table -->
-    <div class="flex flex-col">
-        <div class="-my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-            <div class="py-2 align-middle inline-block min-w-full sm:px-6 lg:px-8">
-                <div class="shadow overflow-hidden border-b border-gray-200 sm:rounded-lg">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
+    <!-- Top Products Showcase -->
+    {% if top_products %}
+    <div>
+        <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <i class="fas fa-fire text-orange-500"></i> الأصناف الأكثر حركة
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {% for top in top_products %}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow relative overflow-hidden group">
+                <div class="absolute inset-0 bg-gradient-to-br from-orange-50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div class="relative z-10 flex flex-col h-full">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-orange-100 text-orange-600 font-bold text-xs ring-4 ring-white shadow-sm">
+                            #{{ forloop.counter }}
+                        </span>
+                        <div class="text-xs font-medium text-gray-400 bg-gray-100 px-2 py-1 rounded-md">{{ top.sku }}</div>
+                    </div>
+                    <a href="{% url 'product_detail' top.id %}" class="font-bold text-gray-900 text-sm mb-1 hover:text-teal-600 line-clamp-2" title="{{ top.name }}">
+                        {{ top.name }}
+                    </a>
+                    <div class="mt-auto pt-3 border-t border-gray-50 flex items-center justify-between">
+                        <span class="text-xs text-gray-500">عدد الحركات</span>
+                        <span class="font-bold text-orange-600">{{ top.trans_count }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="grid lg:grid-cols-3 gap-8">
+        
+        <!-- Stock Table (Main Column) -->
+        <div class="lg:col-span-2 flex flex-col space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <i class="fas fa-boxes text-teal-600"></i> الرصيد الحالي
+                </h2>
+                <!-- Search -->
+                <form method="get" class="relative w-64 max-w-full">
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
+                        <i class="fas fa-search text-xs"></i>
+                    </div>
+                    <input type="text" name="search" value="{{ request.GET.search }}"
+                        class="block w-full pr-9 pl-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-gray-50 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+                        placeholder="بحث في المخزون...">
+                </form>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-[600px]">
+                <div class="overflow-x-auto overflow-y-auto custom-scrollbar flex-grow">
+                    <table class="min-w-full divide-y divide-gray-200 relative">
+                        <thead class="bg-gray-50 sticky top-0 z-10 shadow-sm">
                             <tr>
-                                <th scope="col"
-                                    class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    المنتج</th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    الكود (SKU)</th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    القسم</th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">المنتج</th>
+                                <th scope="col" class="px-3 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">الكود</th>
+                                <th scope="col" class="px-6 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                     الكمية
-                                    <span id="unit-col-label"
-                                        class="mr-1 text-teal-600 font-bold normal-case">(قطعة)</span>
+                                    <span id="unit-col-label" class="mr-1 text-teal-600 font-bold block mt-0.5">(قطعة)</span>
                                 </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    وحدة القياس</th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    شيكارة/قطعة</th>
                             </tr>
                         </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
+                        <tbody class="bg-white divide-y divide-gray-100">
                             {% for stock in stocks %}
-                            <tr class="hover:bg-gray-50 stock-row" data-qty="{{ stock.quantity }}"
-                                data-ppp="{{ stock.product.pieces_per_package }}">
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <div class="text-sm font-medium text-gray-900">
-                                        <a href="{% url 'product_detail' stock.product.id %}"
-                                            class="hover:text-teal-600">
-                                            {{ stock.product.name }}
-                                        </a>
+                            <tr class="hover:bg-blue-50/50 stock-row transition-colors" data-qty="{{ stock.quantity }}" data-ppp="{{ stock.product.pieces_per_package }}">
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center">
+                                        <div class="flex-shrink-0 h-10 w-10 rounded-lg bg-teal-100 flex items-center justify-center text-teal-600 border border-teal-200">
+                                            <i class="fas fa-box"></i>
+                                        </div>
+                                        <div class="mr-4">
+                                            <a href="{% url 'product_detail' stock.product.id %}" class="text-sm font-bold text-gray-900 hover:text-teal-600 transition-colors">
+                                                {{ stock.product.name }}
+                                            </a>
+                                            <div class="text-xs text-gray-500 mt-0.5">{{ stock.product.category.name|default:"بدون قسم" }}</div>
+                                        </div>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ stock.product.sku }}
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{
-                                    stock.product.category.name|default:"-" }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-center">
-                                    <span
-                                        class="qty-cell px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full 
-                                        {% if stock.quantity <= stock.product.low_stock_threshold %}bg-red-100 text-red-800{% else %}bg-green-100 text-green-800{% endif %}">
-                                        {{ stock.quantity }}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{
-                                    stock.product.get_unit_measure_display }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-center text-xs text-gray-400 font-mono">
-                                    {{ stock.product.pieces_per_package }} قطعة/شيكارة
+                                <td class="px-3 py-4 text-sm text-gray-500 font-mono">{{ stock.product.sku }}</td>
+                                <td class="px-6 py-4 text-center">
+                                    <div class="flex flex-col items-center">
+                                        <span class="qty-cell px-3 py-1.5 inline-flex text-sm leading-none font-bold rounded-lg 
+                                            {% if stock.quantity <= stock.product.low_stock_threshold %}bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20{% else %}bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20{% endif %}">
+                                            {{ stock.quantity }}
+                                        </span>
+                                        <span class="text-[10px] text-gray-400 mt-1" dir="ltr">{{ stock.product.pieces_per_package }} / pkg</span>
+                                    </div>
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="6" class="px-6 py-10 text-center text-gray-500">
-                                    <div class="flex flex-col items-center">
-                                        <i class="fas fa-box-open text-4xl mb-2 text-gray-300"></i>
-                                        <p>لا توجد منتجات مسجلة في هذا المخزن</p>
+                                <td colspan="3" class="px-6 py-16 text-center text-gray-500">
+                                    <div class="flex flex-col items-center justify-center">
+                                        <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                                            <i class="fas fa-box-open text-2xl text-gray-400"></i>
+                                        </div>
+                                        <h3 class="text-lg font-medium text-gray-900">لا يوجد مخزون</h3>
+                                        <p class="text-sm text-gray-500">لا توجد منتجات مسجلة في هذا المخزن حالياً.</p>
                                     </div>
                                 </td>
                             </tr>
@@ -219,6 +317,71 @@
                 </div>
             </div>
         </div>
+
+        <!-- Transactions Log (Sidebar) -->
+        <div class="lg:col-span-1 flex flex-col space-y-4">
+            <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                <i class="fas fa-history text-blue-600"></i> أحدث الحركات 
+            </h2>
+            
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-[600px]">
+                <div class="p-4 border-b border-gray-100 bg-gray-50/50">
+                    <p class="text-xs text-gray-500">أحدث 50 حركة لهذا المخزن</p>
+                </div>
+                <div class="overflow-y-auto custom-scrollbar flex-grow p-4">
+                    {% if transactions %}
+                    <div class="relative border-r-2 border-gray-100 pr-5 space-y-6 my-2 right-[2px]">
+                        {% for tx in transactions %}
+                        <div class="relative">
+                            <!-- Timeline Dot -->
+                            <div class="absolute w-4 h-4 rounded-full border-4 border-white top-1 -right-[27px] 
+                                {% if tx.transaction_type == 'IN' %}bg-green-500
+                                {% elif tx.transaction_type == 'OUT' %}bg-red-500
+                                {% elif tx.transaction_type == 'RET' %}bg-yellow-500
+                                {% elif tx.transaction_type == 'TRN' %}bg-blue-500
+                                {% else %}bg-gray-500{% endif %} shadow-sm">
+                            </div>
+                            
+                            <div class="bg-white rounded-xl border border-gray-100 p-3 shadow-sm hover:shadow-md transition-shadow">
+                                <div class="flex justify-between items-start mb-1">
+                                    <span class="text-xs font-bold
+                                        {% if tx.transaction_type == 'IN' %}text-green-700
+                                        {% elif tx.transaction_type == 'OUT' %}text-red-700
+                                        {% elif tx.transaction_type == 'RET' %}text-yellow-700
+                                        {% elif tx.transaction_type == 'TRN' %}text-blue-700
+                                        {% else %}text-gray-700{% endif %}">
+                                        {{ tx.get_transaction_type_display }}
+                                    </span>
+                                    <span class="text-[10px] text-gray-400 font-mono">{{ tx.created_at|date:"Y-m-d H:i" }}</span>
+                                </div>
+                                <a href="{% url 'product_detail' tx.product.id %}" class="text-sm font-semibold text-gray-900 block mb-2 hover:text-teal-600">
+                                    {{ tx.product.name }}
+                                </a>
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-gray-500">الكمية:</span>
+                                    <span class="font-bold font-mono text-gray-900">{{ tx.quantity }}</span>
+                                </div>
+                                {% if tx.note %}
+                                <div class="mt-2 text-[10px] text-gray-500 bg-gray-50 p-2 rounded-lg border border-gray-100">
+                                    {{ tx.note }}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="h-full flex flex-col items-center justify-center text-center pb-10">
+                        <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mb-3">
+                            <i class="fas fa-clipboard-list text-xl text-gray-300"></i>
+                        </div>
+                        <p class="text-sm font-medium text-gray-500">لا توجد حركات مسجلة</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
     </div>
 </div>
 
@@ -235,12 +398,12 @@
             track.classList.add('active');
             lblPcs.style.color = '#9ca3af';
             lblPkg.style.color = '#d97706';
-            if (colLabel) { colLabel.textContent = '(شيكارة)'; colLabel.style.color = '#d97706'; }
+            if (colLabel) { colLabel.textContent = '(شيكارة)'; colLabel.classList.replace('text-teal-600', 'text-amber-600'); }
         } else {
             track.classList.remove('active');
             lblPcs.style.color = '#0d9488';
             lblPkg.style.color = '#9ca3af';
-            if (colLabel) { colLabel.textContent = '(قطعة)'; colLabel.style.color = '#0d9488'; }
+            if (colLabel) { colLabel.textContent = '(قطعة)'; colLabel.classList.replace('text-amber-600', 'text-teal-600'); }
         }
 
         document.querySelectorAll('.stock-row').forEach(row => {
