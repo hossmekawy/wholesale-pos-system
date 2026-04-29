@@ -76,6 +76,38 @@
             width: 100%;
         }
 
+        /* Info Table (Thermal receipt info section) */
+        .info-tbl {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            direction: rtl;
+            border: none !important;
+        }
+        .info-tbl tr td {
+            padding: 2px 1px;
+            vertical-align: top;
+            line-height: 1.5;
+            border: none !important;
+        }
+        .info-label {
+            font-weight: bold;
+            white-space: nowrap;
+            text-align: right;
+            width: 35%;
+        }
+        .info-sep {
+            text-align: center;
+            width: 5%;
+            padding: 0 2px;
+        }
+        .info-val {
+            text-align: right;
+            width: 60%;
+            word-break: break-word;
+            white-space: normal;
+        }
+
         /* Tables - Base */
         table {
             width: 100%;
@@ -137,17 +169,24 @@
             width: auto;
         }
 
-        /* Info Grid for A4 */
+        /* Info Section for A4/A5 */
         .sheet-a4 .info-section,
         .sheet-a5 .info-section {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
             background-color: #f9fafb;
             padding: 15px;
             border: 1px solid #e5e7eb;
             border-radius: 8px;
             margin-bottom: 30px;
+        }
+        .sheet-a4 .info-tbl,
+        .sheet-a5 .info-tbl {
+            font-size: 14px;
+            border: none !important;
+        }
+        .sheet-a4 .info-tbl td,
+        .sheet-a5 .info-tbl td {
+            padding: 6px 8px;
+            border: none !important;
         }
 
         /* Table Styles for A4 */
@@ -307,36 +346,29 @@
         <div class="dashed-line"></div>
 
         <!-- INFO SECTION -->
-        <div class="info-section flex justify-between items-center mb-2 text-sm">
-            <!-- Right Column (Invoice Details) -->
-            <div>
-                <div class="flex gap-2 mb-1">
-                    <span class="font-bold w-24">رقم الإيصال:</span>
-                    <span class="num font-bold text-lg">#{{ order.id }}</span>
-                </div>
-                <div class="flex gap-2">
-                    <span class="font-bold w-24">التاريخ:</span>
-                    <span class="num">{{ order.created_at|date:"Y-m-d H:i" }}</span>
-                </div>
-            </div>
-
-            <!-- Left Column (Customer Details) -->
-            <div class="{% if print_style == 'thermal' %}text-left{% endif %}">
-                <div class="flex gap-2 justify-end mb-1">
-                    <span class="font-bold">الكاشير:</span>
-                    <span>{{ order.user.username }}</span>
-                </div>
-                <div class="flex gap-2 justify-end">
-                    <span class="font-bold">العميل:</span>
-                    <span class="font-bold">
-                        {% if order.customer %}
-                        {{ order.customer.first_name }} {{ order.customer.last_name }}
-                        {% else %}
-                        عميل نقدي
-                        {% endif %}
-                    </span>
-                </div>
-            </div>
+        <div class="info-section mb-2">
+            <table class="info-tbl">
+                <tr>
+                    <td class="info-label">رقم الإيصال</td>
+                    <td class="info-sep">:</td>
+                    <td class="info-val"><span class="num font-bold">#{{ order.id }}</span></td>
+                </tr>
+                <tr>
+                    <td class="info-label">التاريخ</td>
+                    <td class="info-sep">:</td>
+                    <td class="info-val"><span class="num">{{ order.created_at|date:"d/m/Y H:i" }}</span></td>
+                </tr>
+                <tr>
+                    <td class="info-label">الكاشير</td>
+                    <td class="info-sep">:</td>
+                    <td class="info-val">{{ order.user.username }}</td>
+                </tr>
+                <tr>
+                    <td class="info-label">العميل</td>
+                    <td class="info-sep">:</td>
+                    <td class="info-val font-bold">{% if order.customer %}{{ order.customer.first_name }} {{ order.customer.last_name }}{% else %}عميل نقدي{% endif %}</td>
+                </tr>
+            </table>
         </div>
 
         <div class="dashed-line"></div>

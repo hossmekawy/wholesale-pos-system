@@ -1104,9 +1104,16 @@
         document.getElementById('payWallet').value = '';
         document.getElementById('payInsta').value = '';
 
-        // Pre-fill cash if not online (optional standard behavior)
         const isOnline = document.getElementById('isOnlineOrder').checked;
-        if (!isOnline) {
+
+        // FIX #4: In edit mode, pre-fill with the existing payment split so the
+        // user sees the current breakdown and only changes what they need to.
+        if (editingOrderData && editingOrderData.id) {
+            document.getElementById('payCash').value   = editingOrderData.cash_paid   || '';
+            document.getElementById('payWallet').value = editingOrderData.wallet_paid || '';
+            document.getElementById('payInsta').value  = editingOrderData.instapay_paid || '';
+        } else if (!isOnline) {
+            // New order: default to full cash (existing behaviour)
             document.getElementById('payCash').value = total;
         }
 
@@ -1595,13 +1602,14 @@
     }
 
     // --- Bulk Stock Transfer Logic (NEW) ---
-    const productsDB = [
-        {% for p in products %}
+    // allProductsDB: ALL active products (for transfer/movement pickers)
+    const allProductsDB = [
+        {% for p in all_products %}
         { id: "{{ p.id }}", name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", display: "{{ p.name|escapejs }} ({{ p.sku|escapejs }})" },
         {% endfor %}
     ];
     const allWarehouses = [
-        {% for w in warehouses %}
+        {% for w in all_warehouses %}
         { id: "{{ w.id }}", name: "{{ w.name|escapejs }}" },
         {% endfor %}
     ];
@@ -1719,7 +1727,8 @@
     function modalSearch(query) {
         const results = document.getElementById('modalResults');
         const q = query.toLowerCase();
-        const filtered = productsDB.filter(p => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 30);
+        // Use allProductsDB so we can find products from ANY warehouse, not just the active POS one
+        const filtered = allProductsDB.filter(p => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 30);
         
         const isBulkMov = pickerMode === 'bulkmov';
         const hoverBorder = isBulkMov ? 'hover:border-emerald-400' : 'hover:border-purple-400';

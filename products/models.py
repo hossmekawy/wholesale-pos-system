@@ -49,10 +49,10 @@ class PurchaseInvoice(models.Model):
     supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='invoices', verbose_name="المورد")
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="المسؤول")
     invoice_number = models.CharField(max_length=50, blank=True, verbose_name="رقم الفاتورة (الورقية)")
-    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name="إجمالي الفاتورة")
-    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الخصم")
-    net_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name="الصافي")
-    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name="المدفوع من الفاتورة مباشرة")
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'), verbose_name="إجمالي الفاتورة")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name="الخصم")
+    net_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'), verbose_name="الصافي")
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'), verbose_name="المدفوع من الفاتورة مباشرة")
     notes = models.TextField(blank=True, verbose_name="ملاحظات")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الفاتورة")
 
@@ -109,11 +109,11 @@ class Product(models.Model):
     price_wholesale = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="سعر جملة")
 
     # Stock (Global Total - Computed from Warehouses)
-    stock_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="إجمالي الكمية (كل المخازن)")
+    stock_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name="إجمالي الكمية (كل المخازن)")
     
     unit_measure = models.CharField(max_length=4, choices=UNIT_CHOICES, default='MTR', verbose_name="وحدة القياس")
     
-    low_stock_threshold = models.DecimalField(max_digits=10, decimal_places=2, default=10.00, verbose_name="حد التنبيه للنواقص")
+    low_stock_threshold = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('10.00'), verbose_name="حد التنبيه للنواقص")
     pieces_per_package = models.PositiveIntegerField(default=48, verbose_name="قطع في الشيكارة", help_text="عدد القطع في كل شيكارة (الافتراضي: 48)")
     is_active = models.BooleanField(default=True, verbose_name="نشط (متاح للبيع)")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإضافة")
@@ -156,7 +156,7 @@ class Warehouse(models.Model):
 class WarehouseStock(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='warehouse_stocks', verbose_name="المنتج")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name='stocks', verbose_name="المخزن")
-    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="الكمية")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name="الكمية")
     
     class Meta:
         unique_together = ('product', 'warehouse')
@@ -182,8 +182,8 @@ class StockTransaction(models.Model):
     transaction_type = models.CharField(max_length=3, choices=TRANSACTION_TYPES, verbose_name="نوع الحركة")
     quantity = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="الكمية")
     
-    unit_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="سعر الوحدة")
-    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="قيمة الخصم")
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name="سعر الوحدة")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), verbose_name="قيمة الخصم")
     reference_number = models.CharField(max_length=50, blank=True, verbose_name="رقم الفاتورة/المرجع")
     
     note = models.TextField(blank=True, verbose_name="ملاحظات")

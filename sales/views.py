@@ -184,6 +184,13 @@ def pos_view(request):
                 'delivery_cost': float(order.delivery_cost),
                 'notes': order.notes,
                 'warehouse_id': order.warehouse.id if order.warehouse else (active_warehouse.id if active_warehouse else None),
+                # --- FIX #1: Include payment split so frontend can pre-fill the payment modal ---
+                'payment_method': order.payment_method,
+                'cash_paid': float(order.cash_paid),
+                'wallet_paid': float(order.wallet_paid),
+                'instapay_paid': float(order.instapay_paid),
+                'received_amount': float(order.received_amount),
+                # ----------------------------------------------------------------------------------
                 'items': [
                     {
                         'id': item.product.id,
@@ -195,16 +202,23 @@ def pos_view(request):
             }
     # ---------------------------
 
+    # ALL active products for transfer/movement modals (not filtered by warehouse stock)
+    all_active_products = Product.objects.filter(is_active=True).order_by('name')
+    # ALL active warehouses for transfer (not just sales points)
+    all_warehouses = Warehouse.objects.filter(is_active=True)
+
     context = {
         'categories': categories,
         'products': products_data,
+        'all_products': all_active_products, # For transfer/movement product pickers
         'customers': customers,
         'title': 'نقطة البيع (POS)',
         'sys_settings': sys_settings,
         'current_shift': current_shift,
         'shift_start_time': shift_start_time,
         'shift_invoices_count': shift_invoices_count,
-        'warehouses': warehouses, # List of warehouses for the dropdown
+        'warehouses': warehouses, # List of sales-point warehouses for the POS dropdown
+        'all_warehouses': all_warehouses, # All active warehouses for transfers
         'active_warehouse': active_warehouse, # The currently selected warehouse
         'editing_order': editing_order_data, # For template logic
         'editing_order_json': json.dumps(editing_order_data),  # json.dumps(None) → "null" (safe JS); never Python None
@@ -249,14 +263,20 @@ def pos_mobile(request):
     # Simple Shift Check — GLOBAL
     current_shift = get_active_shift()
     
+    # ALL active products for transfer/movement modals (not filtered by warehouse stock)
+    all_active_products = Product.objects.filter(is_active=True).order_by('name')
+    all_warehouses = Warehouse.objects.filter(is_active=True)
+
     context = {
         'categories': categories,
         'products': products_data,
+        'all_products': all_active_products,
         'customers': customers,
         'title': 'موبايل كاشير',
         'sys_settings': sys_settings,
         'current_shift': current_shift,
         'warehouses': warehouses,
+        'all_warehouses': all_warehouses,
         'active_warehouse': active_warehouse,
     }
     return render(request, 'sales/pos_mobile.html', context)
@@ -1331,14 +1351,18 @@ def edit_order_ajax(request):
         # 1. Financial Reversal (Silently revert and destroy old duplicated logs)
         from .utils import record_sale_transaction
         from financial.models import Account, Transaction
-        from django.db.models import F
+        from django.db.models import F, Q
 
-        old_trans = Transaction.objects.filter(description__contains=f"أوردر رقم #{order.id}")
+        # FIX #3: Restrict deletion to SALE-type transactions only, and use both
+        # description formats to handle legacy orders as well.
+        old_trans = Transaction.objects.filter(
+            Q(description__contains=f"أوردر رقم #{order.id}") |
+            Q(description__contains=f"مبيعات أوردر رقم #{order.id}")
+        ).filter(transaction_type='SALE')
+
         for t in old_trans:
-            if t.transaction_type in ['EXPENSE', 'WITHDRAWAL', 'SUPPLIER_PAYMENT', 'REFUND']:
-                Account.objects.filter(pk=t.account_id).update(balance=F('balance') + t.amount)
-            elif t.transaction_type in ['INCOME', 'DEPOSIT', 'SALE']:
-                Account.objects.filter(pk=t.account_id).update(balance=F('balance') - t.amount)
+            # SALE transactions increased account balances — reverse them.
+            Account.objects.filter(pk=t.account_id).update(balance=F('balance') - t.amount)
             t.delete()
         
         # 2. Stock Restoration
@@ -1374,6 +1398,18 @@ def edit_order_ajax(request):
         order.cash_paid = Decimal(str(data.get('cash_paid', 0)))
         order.wallet_paid = Decimal(str(data.get('wallet_paid', 0)))
         order.instapay_paid = Decimal(str(data.get('instapay_paid', 0)))
+
+        # FIX #2: Derive and set payment_method based on new split amounts.
+        # This ensures record_sale_transaction's fallback path never fires with
+        # a stale payment_method value.
+        if order.wallet_paid == 0 and order.instapay_paid == 0 and order.cash_paid > 0:
+            order.payment_method = 'cash'
+        elif order.cash_paid == 0 and order.instapay_paid == 0 and order.wallet_paid > 0:
+            order.payment_method = 'wallet'
+        elif order.cash_paid == 0 and order.wallet_paid == 0 and order.instapay_paid > 0:
+            order.payment_method = 'instapay'
+        else:
+            order.payment_method = 'custom'
         
         new_wh_id = data.get('warehouse_id')
         if new_wh_id:

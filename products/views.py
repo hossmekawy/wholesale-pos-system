@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Sum, Count, F, Q
-from decimal import Decimal, InvalidOperation as DecimalException
+from decimal import Decimal, InvalidOperation
 from django.contrib.auth.decorators import login_required
 from accounts.permissions import require_permission
 from django.http import JsonResponse , HttpResponse
@@ -27,7 +27,7 @@ def to_decimal(value, default=0):
     """
     try:
         return Decimal(str(value))
-    except (DecimalException, TypeError, ValueError):
+    except (InvalidOperation, TypeError, ValueError):
         return Decimal(str(default))
 
 def notify_price_changes(request, changes, price_type_label="أسعار المنتجات"):
@@ -956,15 +956,21 @@ def stock_transfer(request):
             from_wh = form.cleaned_data['from_warehouse']
             to_wh = form.cleaned_data['to_warehouse']
             product = form.cleaned_data['product']
-            qty = form.cleaned_data['quantity']
+            qty = to_decimal(form.cleaned_data['quantity'])
             note = form.cleaned_data['note']
 
             with db_transaction.atomic():
-                src_stock = WarehouseStock.objects.get(warehouse=from_wh, product=product)
+                src_stock = WarehouseStock.objects.select_for_update().get(warehouse=from_wh, product=product)
+                src_stock.quantity = to_decimal(src_stock.quantity)
                 src_stock.quantity -= qty
                 src_stock.save()
 
-                dest_stock, created = WarehouseStock.objects.get_or_create(warehouse=to_wh, product=product)
+                dest_stock, created = WarehouseStock.objects.select_for_update().get_or_create(
+                    warehouse=to_wh,
+                    product=product,
+                    defaults={'quantity': Decimal('0')}
+                )
+                dest_stock.quantity = to_decimal(dest_stock.quantity)
                 dest_stock.quantity += qty
                 dest_stock.save()
 
@@ -1021,29 +1027,34 @@ def bulk_transfer_save_api(request):
 
             for item in items:
                 product_id = item.get('product_id')
-                try:
-                    qty = Decimal(str(item.get('quantity', 0)))
-                except (ValueError, TypeError, DecimalException):
-                    continue
+                qty = to_decimal(item.get('quantity', 0))
                 
+                if not product_id:
+                    raise ValueError('بيانات صنف غير مكتملة')
                 if qty <= 0:
-                    continue
+                    raise ValueError('الكمية يجب أن تكون أكبر من صفر')
 
                 product = Product.objects.get(id=product_id)
                 
                 # Check Stock
                 src_stock = WarehouseStock.objects.filter(warehouse=from_wh, product=product).select_for_update().first()
-                current_qty = src_stock.quantity if src_stock else Decimal('0.00')
+                current_qty = to_decimal(src_stock.quantity if src_stock else Decimal('0'))
 
                 if current_qty < qty:
                     raise ValueError(f"الرصيد غير كافي للصنف {product.name}. المتاح: {current_qty}")
 
                 # Update Stocks
                 if src_stock:
+                    src_stock.quantity = to_decimal(src_stock.quantity)
                     src_stock.quantity -= qty
                     src_stock.save()
 
-                dest_stock, _ = WarehouseStock.objects.select_for_update().get_or_create(warehouse=to_wh, product=product)
+                dest_stock, _ = WarehouseStock.objects.select_for_update().get_or_create(
+                    warehouse=to_wh,
+                    product=product,
+                    defaults={'quantity': Decimal('0')}
+                )
+                dest_stock.quantity = to_decimal(dest_stock.quantity)
                 dest_stock.quantity += qty
                 dest_stock.save()
 
@@ -1087,34 +1098,40 @@ def pos_bulk_transfer_api(request):
                     product_id = entry.get('product_id')
                     from_wh_id = entry.get('from_warehouse_id')
                     to_wh_id = entry.get('to_warehouse_id')
-                    qty = Decimal(str(entry.get('quantity', 0)))
+                    qty = to_decimal(entry.get('quantity', 0))
                     note = entry.get('note', '')
 
                     if not product_id or not from_wh_id or not to_wh_id:
-                        continue
+                        raise ValueError("بيانات التحويل غير مكتملة في أحد الأسطر")
                     
                     if from_wh_id == to_wh_id:
                         raise ValueError(f"لا يمكن التحويل لنفس المخزن في أحد الأسطر")
 
                     if qty <= 0:
-                        continue
+                        raise ValueError("الكمية يجب أن تكون أكبر من صفر")
 
                     product = Product.objects.get(id=product_id)
                     from_wh = Warehouse.objects.get(id=from_wh_id)
                     to_wh = Warehouse.objects.get(id=to_wh_id)
 
                     # Check Stock
-                    src_stock = WarehouseStock.objects.filter(warehouse=from_wh, product=product).first()
-                    current_qty = src_stock.quantity if src_stock else Decimal(0)
+                    src_stock = WarehouseStock.objects.filter(warehouse=from_wh, product=product).select_for_update().first()
+                    current_qty = to_decimal(src_stock.quantity if src_stock else Decimal('0'))
 
                     if current_qty < qty:
                         raise ValueError(f"الرصيد غير كافي للصنف {product.name} في مخزن {from_wh.name}")
 
                     # Update Stocks
+                    src_stock.quantity = to_decimal(src_stock.quantity)
                     src_stock.quantity -= qty
                     src_stock.save()
 
-                    dest_stock, _ = WarehouseStock.objects.get_or_create(warehouse=to_wh, product=product)
+                    dest_stock, _ = WarehouseStock.objects.select_for_update().get_or_create(
+                        warehouse=to_wh,
+                        product=product,
+                        defaults={'quantity': Decimal('0')}
+                    )
+                    dest_stock.quantity = to_decimal(dest_stock.quantity)
                     dest_stock.quantity += qty
                     dest_stock.save()
 
@@ -1315,10 +1332,18 @@ def transaction_list(request):
     
     warehouses = Warehouse.objects.all()
 
+    # Resolve the name of the selected warehouse for the print header
+    selected_warehouse_name = ''
+    if warehouse_id:
+        wh_obj = Warehouse.objects.filter(id=warehouse_id).first()
+        if wh_obj:
+            selected_warehouse_name = wh_obj.name
+
     return render(request, 'products/transaction_list.html', {
-        'transactions': page_obj, 
+        'transactions': page_obj,
         'title': 'سجل حركات المخزن',
-        'warehouses': warehouses
+        'warehouses': warehouses,
+        'selected_warehouse_name': selected_warehouse_name,
     })
 
 @login_required
@@ -1430,7 +1455,7 @@ def update_product_stock_ajax(request):
         system_qty = Decimal(str(system_qty_float))
         try:
             actual_qty = Decimal(str(actual_qty_str))
-        except (ValueError, TypeError, DecimalException):
+        except (ValueError, TypeError, InvalidOperation):
             return JsonResponse({'success': False, 'error': 'Invalid quantity format'})
         
         diff = actual_qty - system_qty
@@ -1803,7 +1828,7 @@ def bulk_transaction_create(request):
                     
                     try:
                         qty = Decimal(str(qty))
-                    except (ValueError, TypeError, DecimalException):
+                    except (ValueError, TypeError, InvalidOperation):
                         raise ValueError(f"الكمية يجب أن تكون رقماً في السطر {row_num}")
                     
                     if qty <= 0:
