@@ -64,13 +64,21 @@
                         استيراد منتجات
                     </button>
                     <hr class="border-gray-100 my-1">
-                    <button onclick="exportData('{% url 'export_products_excel' %}')" class="w-full text-right px-3 py-2 hover:bg-green-50 text-gray-700 hover:text-green-700 rounded-lg transition-all flex items-center gap-2 font-semibold text-sm">
+                    <button onclick="exportData('{% url 'export_products_excel' %}', 'xlsx')" class="w-full text-right px-3 py-2 hover:bg-green-50 text-gray-700 hover:text-green-700 rounded-lg transition-all flex items-center gap-2 font-semibold text-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                        تصدير إكسيل
+                        تصدير Excel (.xlsx)
+                    </button>
+                    <button onclick="exportData('{% url 'export_products_excel' %}', 'csv')" class="w-full text-right px-3 py-2 hover:bg-green-50 text-gray-700 hover:text-green-700 rounded-lg transition-all flex items-center gap-2 font-semibold text-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        تصدير CSV (.csv)
                     </button>
                     <button onclick="exportData('{% url 'export_products_pdf' %}')" class="w-full text-right px-3 py-2 hover:bg-rose-50 text-gray-700 hover:text-rose-700 rounded-lg transition-all flex items-center gap-2 font-semibold text-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                         تصدير PDF
+                    </button>
+                    <button onclick="printBarcodes()" class="w-full text-right px-3 py-2 hover:bg-gray-100 text-gray-700 hover:text-black rounded-lg transition-all flex items-center gap-2 font-semibold text-sm">
+                        <i class="fa-solid fa-barcode w-4 text-center"></i>
+                        طباعة الباركود (متقدم)
                     </button>
                     <button onclick="printQRCodes()" class="w-full text-right px-3 py-2 hover:bg-gray-100 text-gray-700 hover:text-black rounded-lg transition-all flex items-center gap-2 font-semibold text-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
@@ -163,8 +171,23 @@
 </div>
 
 <!-- Search and Advanced Filters -->
-<div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6">
-    <form method="GET" id="filterForm" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 items-end">
+<div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6 space-y-4">
+    <!-- Barcode Scanner Input (Auto submits on enter) -->
+    <div>
+        <label class="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-wider">الماسح الضوئي (باركود)</label>
+        <div class="relative">
+            <form method="GET" id="barcodeForm">
+                <input type="text" name="barcode_search" autofocus placeholder="مرر الباركود هنا..."
+                    class="w-full pr-10 pl-4 py-3 bg-teal-50 border-2 border-teal-200 rounded-xl focus:ring-4 focus:ring-teal-100 focus:bg-white focus:border-teal-500 outline-none transition-all text-center font-mono text-lg font-bold text-teal-800"
+                    onkeydown="if(event.key === 'Enter') { event.preventDefault(); this.form.submit(); }">
+                <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-teal-600">
+                    <i class="fas fa-barcode text-xl"></i>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <form method="GET" id="filterForm" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 items-end pt-4 border-t border-gray-50">
         <!-- Text Search -->
         <div class="lg:col-span-2">
             <label class="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-wider">بحث ذكي</label>
@@ -236,7 +259,7 @@
                     </th>
                     <th class="py-5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">المنتج والباركود
                     </th>
-                    <th class="py-5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">القسم والمواصفات
+                    <th class="py-5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">القسم / النوع / المقاسات
                     </th>
                     <th class="py-5 px-6 text-[11px] font-bold text-gray-400 uppercase tracking-widest">سعر الجملة /
                         التجزئة</th>
@@ -259,26 +282,25 @@
                     <!-- Product Info -->
                     <td class="py-5 px-6">
                         <div class="flex items-center gap-4">
-                            <div
-                                class="w-11 h-11 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 font-bold text-xs group-hover:bg-teal-100 group-hover:text-teal-600 transition-all">
+                            <!-- Image Thumbnail or Initials -->
+                            {% if product.thumbnail %}
+                            <img src="{{ product.thumbnail }}" class="w-12 h-12 rounded-xl object-cover border border-gray-100 shadow-sm" alt="{{ product.name }}">
+                            {% else %}
+                            <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 font-bold text-xs group-hover:bg-teal-100 group-hover:text-teal-600 transition-all border border-gray-100 shadow-sm">
                                 {{ product.name|slice:":2" }}
                             </div>
+                            {% endif %}
+                            
                             <div>
-                                <a href="{% url 'product_detail' product.pk %}"
-                                    class="block font-bold text-gray-800 hover:text-teal-600 transition-colors">
+                                <a href="{% url 'product_detail' product.pk %}" class="block font-bold text-gray-800 hover:text-teal-600 transition-colors">
                                     {{ product.name }}
                                 </a>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-[11px] font-mono text-gray-400">{{ product.sku }}</span>
-                                    <a href="{% url 'public_product_detail' product.sku %}" target="_blank"
-                                        class="text-[10px] text-teal-600 hover:underline" title="معاينة الصفحة العامة">
-                                        <svg class="w-3 h-3 inline" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14">
-                                            </path>
-                                        </svg>
-                                    </a>
+                                    <span class="text-[11px] font-mono text-gray-400">SKU: {{ product.sku }}</span>
+                                    {% if product.barcode %}
+                                    <span class="text-gray-300">|</span>
+                                    <span class="text-[11px] font-mono text-teal-600"><i class="fas fa-barcode"></i> {{ product.barcode }}</span>
+                                    {% endif %}
                                 </div>
                             </div>
                         </div>
@@ -286,11 +308,31 @@
 
                     <!-- Meta Info -->
                     <td class="py-5 px-6">
-                        <span
-                            class="px-2.5 py-1 bg-gray-50 text-gray-500 rounded-lg text-[10px] font-bold border border-gray-100">
-                            {{ product.category.name|default:"عام" }}
-                        </span>
-                        <div class="text-[11px] text-gray-400 mt-1.5 flex gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="px-2.5 py-1 bg-gray-50 text-gray-600 rounded-lg text-[10px] font-bold border border-gray-100">
+                                {{ product.category.name|default:"عام" }}
+                            </span>
+                            <span
+                                class="px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg text-[10px] font-bold border border-indigo-100">
+                                {{ product.kind.name|default:"بدون نوع" }}
+                            </span>
+                        </div>
+                        <div class="text-[11px] text-gray-500 mt-2">
+                            {% with size_list=product.sizes.all %}
+                                {% if size_list %}
+                                    <span class="font-semibold text-gray-600">المقاسات:</span>
+                                    {% for size in size_list %}
+                                        <span class="inline-block px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded border border-amber-100 text-[10px]">{{ size.name }}</span>{% if not forloop.last %} {% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="text-gray-400">المقاسات: ---</span>
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                        <div class="text-[11px] text-gray-500 mt-1.5 flex flex-wrap gap-2">
+                            <span>قطع في الشيكارة: <strong class="text-gray-700">{{ product.pieces_per_package }}</strong></span>
+                            <span class="text-gray-300">|</span>
                             <span>{{ product.material|default:"---" }}</span>
                             <span class="text-gray-300">|</span>
                             <span>{{ product.pattern|default:"---" }}</span>
@@ -436,6 +478,25 @@
                     </path>
                 </svg></button>
         </div>
+        <div class="mb-4 p-3 bg-indigo-50/60 border border-indigo-100 rounded-xl">
+            <p class="text-xs text-indigo-900 font-semibold mb-2">نزّل قالب يحتوي على بيانات منتجاتك الحالية، عدّله ثم ارفعه:</p>
+            <div class="flex flex-wrap gap-2">
+                <a href="{% url 'download_import_template' %}?format=xlsx" target="_blank"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg hover:bg-indigo-50 text-xs font-bold transition-all">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    قالب Excel (.xlsx)
+                </a>
+                <a href="{% url 'download_import_template' %}?format=csv" target="_blank"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg hover:bg-indigo-50 text-xs font-bold transition-all">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    قالب CSV (.csv)
+                </a>
+            </div>
+            <p class="text-[11px] text-indigo-800/80 mt-2 leading-relaxed">
+                الصفوف بنفس <strong>ID</strong> أو <strong>SKU</strong> سيتم تحديثها، الصفوف الجديدة سيتم إضافتها.
+                اترك الباركود فارغاً ليُولَّد تلقائياً (EAN-13).
+            </p>
+        </div>
         <form action="{% url 'import_products_excel' %}" method="POST" enctype="multipart/form-data">
             {% csrf_token %}
             <div class="mb-6">
@@ -464,10 +525,25 @@
         });
     });
 
-    // Pass current URL parameters to Export Views
-    function exportData(baseUrl) {
+    // Pass current URL parameters to Export Views (preserves filters).
+    // Optional `format` adds/overrides ?format=xlsx|csv on the export URL.
+    function exportData(baseUrl, format) {
         const urlParams = new URLSearchParams(window.location.search);
+        if (format) urlParams.set('format', format);
         window.open(baseUrl + '?' + urlParams.toString(), '_blank');
+    }
+
+    function printBarcodes() {
+        const selected = Array.from(document.querySelectorAll('.product-cb:checked')).map(cb => cb.value);
+        let url = '{% url "barcode_generator" %}';
+        const urlParams = new URLSearchParams(window.location.search);
+
+        if (selected.length > 0) {
+            url += `?ids=${selected.join(',')}`;
+        } else if ([...urlParams.keys()].length > 0) {
+            url += '?' + urlParams.toString();
+        }
+        window.open(url, '_blank');
     }
 
     // Print QRs logic (Checks if custom selection is made)

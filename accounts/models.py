@@ -41,22 +41,53 @@ class UserProfile(models.Model):
     onboarding_completed = models.BooleanField(default=False, verbose_name="أكمل التهيئة؟")
     last_known_ip = models.GenericIPAddressField(null=True, blank=True, verbose_name="آخر IP مسجل")
     
+    # Direct per-user permissions to control sidebar visibility and quick overrides
+    direct_permissions = models.JSONField(default=dict, blank=True, null=True, verbose_name="صلاحيات مباشرة")
+    
     def __str__(self):
         return f"ملف {self.user.username}"
     
     def get_all_permissions(self):
         """
-        تقوم بدمج كل الصلاحيات من جميع الأدوار المحددة للمستخدم
-        إرجاع قاموس مدمج: {'module': set('action1', 'action2')}
+        تقوم بدمج كل الصلاحيات من جميع الأدوار المحددة للمستخدم.
+        الصلاحيات المباشرة (direct_permissions) تملك الأولوية القصوى:
+        - إذا كان الوحدة في direct_permissions وتحتوي على ['__denied__'], يتم منع الوصول بالكامل.
+        - إذا كانت الوحدة تحتوي على أفعال محددة, تلك الأفعال تُضاف دون النظر للدور.
+        - إذا لم تكن الوحدة في direct_permissions, يتم توارث صلاحيات الأدوار.
         """
-        # Admin / Superuser has full bypass in decorators, but here we can just return empty or all.
-        perms = {}
+        # Step 1: Collect all role-based permissions
+        role_perms = {}
         for role in self.roles.all():
             for module, actions in role.permissions.items():
-                if module not in perms:
-                    perms[module] = set()
-                perms[module].update(actions)
-        return perms
+                if module not in role_perms:
+                    role_perms[module] = set()
+                role_perms[module].update(actions)
+        
+        if not self.direct_permissions:
+            return role_perms
+
+        # Step 2: Apply direct permissions with deny-override logic
+        # If a module appears in direct_permissions, it takes FULL control for that module
+        # (overrides whatever the role says for that module)
+        final_perms = {}
+        
+        # Add role perms for modules NOT touched by direct_permissions
+        for module, actions in role_perms.items():
+            if module not in self.direct_permissions:
+                final_perms[module] = actions
+        
+        # Apply direct_permissions (these override role perms for their modules)
+        for module, actions in self.direct_permissions.items():
+            if '__denied__' in actions:
+                # Explicit deny: module is completely hidden - do NOT add to final_perms
+                pass
+            elif actions:
+                # Explicit grant: use exactly these actions
+                if module not in final_perms:
+                    final_perms[module] = set()
+                final_perms[module].update(a for a in actions if a != '__denied__')
+        
+        return final_perms
 
 class UserActivityLog(models.Model):
     """

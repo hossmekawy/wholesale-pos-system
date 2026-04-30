@@ -2,39 +2,49 @@
 
 {% block content %}
 
-{# ============================================================
+<!-- ============================================================
    PRINT-ONLY STYLES  (hidden on screen, visible when printing)
-   ============================================================ #}
+   ============================================================ -->
 <style>
 @media print {
-    /* Hide everything … */
-    body > * { visibility: hidden !important; }
-    /* … except our print area */
-    #printArea,
-    #printArea * { visibility: visible !important; }
+    /* Hide layout wrappers and UI elements */
+    aside, #sidebar, #sidebar-overlay, header, nav, #toast-container, .no-print, .top-bar {
+        display: none !important;
+    }
+    
+    /* Reset margins and paddings for printing */
+    @page { margin: 1cm; }
+    body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+    
     #printArea {
-        position: fixed !important;
-        inset: 0 !important;
+        display: block !important;
+        position: static !important;
         background: #fff !important;
-        z-index: 99999 !important;
-        padding: 24px 28px !important;
+        padding: 0 !important;
         font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
         direction: rtl;
+        width: 100% !important;
     }
-    .pt-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .pt-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 15px; }
     .pt-table th,
-    .pt-table td { border: 1px solid #cbd5e1; padding: 5px 9px; text-align: right; }
-    .pt-table thead th { background: #f1f5f9; font-weight: 700; }
+    .pt-table td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: right; }
+    .pt-table thead th { background: #f1f5f9; font-weight: 700; border-bottom: 2px solid #94a3b8; }
     .pt-table tbody tr:nth-child(even) { background: #f8fafc; }
+    
+    /* Force colors to print */
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
 }
 @media screen {
     #printArea { display: none !important; }
 }
 </style>
 
-{# ============================================================
+<!-- ============================================================
    PRINT AREA  — rendered from the current page queryset
-   ============================================================ #}
+   ============================================================ -->
 <div id="printArea">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1e293b;padding-bottom:10px;margin-bottom:14px;">
         <div>
@@ -93,9 +103,9 @@
         (الصفحة {{ transactions.number }} من {{ transactions.paginator.num_pages }})
     </p>
 </div>
-{# ============================================================ #}
+<!-- ============================================================ -->
 
-<div class="container mx-auto px-4 py-8">
+<div class="container mx-auto px-4 py-8 no-print">
 
     <!-- ===== Header & Action Buttons ===== -->
     <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">

@@ -114,6 +114,71 @@
         </div>
     </div>
 
+    <!-- Intelligent Business Hub -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-6 animate-fade-in-down mb-8">
+        
+        <!-- 1. Product Data Health -->
+        <div class="bg-white rounded-3xl shadow-lg border border-gray-100 flex flex-col h-96 overflow-hidden relative">
+            <div class="p-5 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-blue-50 to-transparent">
+                <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fas fa-heartbeat text-blue-500"></i> صحة البيانات
+                </h3>
+                <span id="health-score-badge" class="px-2 py-1 rounded-lg text-xs font-bold animate-pulse bg-gray-200 text-gray-500">جاري الفحص...</span>
+            </div>
+            <div id="product-health-content" class="p-5 flex-1 overflow-y-auto custom-scrollbar relative">
+                <div class="animate-pulse space-y-4">
+                    <div class="h-24 bg-gray-200 rounded-xl"></div>
+                    <div class="space-y-2"><div class="h-10 bg-gray-100 rounded-lg"></div><div class="h-10 bg-gray-100 rounded-lg"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Smart Product Suggestions -->
+        <div class="bg-white rounded-3xl shadow-lg border border-gray-100 flex flex-col h-96 overflow-hidden relative">
+            <div class="p-5 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-emerald-50 to-transparent">
+                <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fas fa-lightbulb text-emerald-500"></i> ذكاء المخزون
+                </h3>
+                <span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-bold"><i class="fas fa-robot"></i> AI</span>
+            </div>
+            <div id="product-suggestions-content" class="p-5 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="animate-pulse space-y-3">
+                    <div class="h-16 bg-gray-100 rounded-xl"></div><div class="h-16 bg-gray-100 rounded-xl"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Price Optimization -->
+        <div class="bg-white rounded-3xl shadow-lg border border-gray-100 flex flex-col h-96 overflow-hidden relative">
+            <div class="p-5 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-amber-50 to-transparent">
+                <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fas fa-tags text-amber-500"></i> تحسين الأسعار
+                </h3>
+                <span id="price-impact-badge" class="px-2 py-1 bg-amber-100 text-amber-700 rounded-lg text-[10px] font-bold animate-pulse">جاري الحساب...</span>
+            </div>
+            <div id="price-suggestions-content" class="p-5 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="animate-pulse space-y-3">
+                    <div class="h-16 bg-gray-100 rounded-xl"></div><div class="h-16 bg-gray-100 rounded-xl"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. CRM Retention -->
+        <div class="bg-white rounded-3xl shadow-lg border border-gray-100 flex flex-col h-96 overflow-hidden relative">
+            <div class="p-5 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-purple-50 to-transparent">
+                <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fas fa-users text-purple-500"></i> ولاء العملاء
+                </h3>
+            </div>
+            <div id="crm-suggestions-content" class="p-5 flex-1 overflow-y-auto custom-scrollbar">
+                <div class="animate-pulse space-y-3">
+                    <div class="h-16 bg-gray-100 rounded-xl"></div><div class="h-16 bg-gray-100 rounded-xl"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
     <!-- Section 1.5: Integrated Smart Command Center (The Unified Graph) -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-fade-in-down mb-8">
         <!-- The Chart -->
@@ -652,13 +717,279 @@
         renderCards(e.target.value);
     });
 
-    // Horizontal Scroll Logic
     function scrollWidget(direction) {
         const scrollAmount = 360; // Card width + gap
         if (direction === 'left') {
             track.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
         } else {
             track.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+        }
+    }
+
+    // --- INTELLIGENCE APIs FETCHING & RENDERING ---
+    document.addEventListener("DOMContentLoaded", () => {
+        fetchProductHealth();
+        fetchProductSuggestions();
+        fetchPriceSuggestions();
+        fetchCrmSuggestions();
+    });
+
+    function getDismissedSuggestions(key) {
+        try {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : [];
+        } catch (e) { return []; }
+    }
+    
+    function dismissSuggestion(key, id, elementId) {
+        const dismissed = getDismissedSuggestions(key);
+        if (!dismissed.includes(id)) {
+            dismissed.push(id);
+            localStorage.setItem(key, JSON.stringify(dismissed));
+        }
+        document.getElementById(elementId).remove();
+    }
+
+    async function fetchProductHealth() {
+        try {
+            const res = await fetch("{% url 'product_health_api' %}");
+            const data = await fetch(res.url).then(r => r.json());
+            const badge = document.getElementById('health-score-badge');
+            const content = document.getElementById('product-health-content');
+            
+            badge.classList.remove('animate-pulse', 'bg-gray-200', 'text-gray-500');
+            const score = data.overall_health_score;
+            if (score >= 90) {
+                badge.classList.add('bg-green-100', 'text-green-700');
+                badge.innerText = `ممتاز ${score}%`;
+            } else if (score >= 60) {
+                badge.classList.add('bg-orange-100', 'text-orange-700');
+                badge.innerText = `جيد ${score}%`;
+            } else {
+                badge.classList.add('bg-red-100', 'text-red-700');
+                badge.innerText = `ضعيف ${score}%`;
+            }
+
+            let html = `
+                <div class="bg-gray-50 rounded-xl p-4 mb-4 flex justify-between items-center border border-gray-100">
+                    <div class="text-center">
+                        <span class="block text-xl font-bold text-green-600">${data.complete_count}</span>
+                        <span class="text-[10px] text-gray-500 uppercase">مكتمل</span>
+                    </div>
+                    <div class="text-center border-x border-gray-200 px-4">
+                        <span class="block text-xl font-bold text-orange-500">${data.needs_review_count}</span>
+                        <span class="text-[10px] text-gray-500 uppercase">مراجعة</span>
+                    </div>
+                    <div class="text-center">
+                        <span class="block text-xl font-bold text-red-500">${data.incomplete_count}</span>
+                        <span class="text-[10px] text-gray-500 uppercase">ناقص</span>
+                    </div>
+                </div>
+                <h4 class="text-xs font-bold text-gray-400 mb-3">المنتجات التي تحتاج لتدخل:</h4>
+                <div class="space-y-2">
+            `;
+            
+            if (data.incomplete_products.length === 0) {
+                html += `<div class="text-center py-4 text-sm text-gray-400 italic">كل المنتجات مكتملة! 🎉</div>`;
+            } else {
+                data.incomplete_products.forEach(p => {
+                    html += `
+                        <div class="flex flex-col bg-white border border-gray-100 rounded-lg p-3 hover:shadow-sm">
+                            <div class="flex justify-between items-center mb-1">
+                                <a href="/products/${p.id}/edit/" class="text-sm font-bold text-indigo-600 hover:underline">${p.name}</a>
+                                <span class="text-xs font-bold ${p.score >= 60 ? 'text-orange-500' : 'text-red-500'}">${p.score}%</span>
+                            </div>
+                            <span class="text-[10px] text-gray-400">ناقص: ${p.missing_fields.join('، ')}</span>
+                        </div>
+                    `;
+                });
+            }
+            html += `</div>`;
+            content.innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            document.getElementById('product-health-content').innerHTML = '<div class="text-center text-red-500 text-sm mt-10">حدث خطأ في تحميل البيانات</div>';
+        }
+    }
+
+    async function fetchProductSuggestions() {
+        try {
+            const res = await fetch("{% url 'smart_suggestions_api' %}");
+            const data = await fetch(res.url).then(r => r.json());
+            const content = document.getElementById('product-suggestions-content');
+            
+            const dismissed = getDismissedSuggestions('dismissed_product_sug');
+            let visibleSuggestions = data.suggestions.filter(s => !dismissed.includes(`${s.type}_${s.product_id}`));
+
+            let html = '<div class="space-y-3">';
+            if (visibleSuggestions.length === 0) {
+                html += `<div class="text-center py-10 text-sm text-gray-400 italic">لا توجد اقتراحات حالياً</div>`;
+            } else {
+                visibleSuggestions.forEach(s => {
+                    const elId = `psug_${s.type}_${s.product_id}`;
+                    let bgClass = s.priority === 'high' ? 'bg-red-50 border-red-100' : (s.priority === 'medium' ? 'bg-orange-50 border-orange-100' : 'bg-blue-50 border-blue-100');
+                    let iconColor = s.priority === 'high' ? 'text-red-500' : (s.priority === 'medium' ? 'text-orange-500' : 'text-blue-500');
+                    
+                    html += `
+                        <div id="${elId}" class="${bgClass} border rounded-xl p-3 relative group">
+                            <button onclick="dismissSuggestion('dismissed_product_sug', '${s.type}_${s.product_id}', '${elId}')" class="absolute top-2 left-2 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i class="fas fa-times text-xs"></i>
+                            </button>
+                            <div class="flex gap-3">
+                                <div class="${iconColor} mt-1"><i class="fas ${s.icon}"></i></div>
+                                <div>
+                                    <h4 class="font-bold text-gray-800 text-sm">${s.product_name}</h4>
+                                    <p class="text-xs text-gray-600 mt-0.5">${s.message_ar}</p>
+                                    <a href="${s.action_url}" class="inline-block mt-2 text-[10px] bg-white border border-gray-200 px-3 py-1 rounded-md font-bold hover:bg-gray-50 transition-colors">${s.action_label}</a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            html += '</div>';
+            content.innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            document.getElementById('product-suggestions-content').innerHTML = '<div class="text-center text-red-500 text-sm mt-10">حدث خطأ</div>';
+        }
+    }
+
+    async function updatePriceAjax(productId, newPrice, elId) {
+        try {
+            Swal.fire({title: 'جاري التحديث...', allowOutsideClick: false, didOpen: () => {Swal.showLoading()}});
+            
+            const fd = new FormData();
+            fd.append('product_id', productId);
+            fd.append('new_price', newPrice);
+            
+            const res = await fetch("{% url 'update_price_api' %}", {
+                method: 'POST',
+                body: fd,
+                headers: {'X-CSRFToken': '{{ csrf_token }}'}
+            });
+            
+            const data = await res.json();
+            if (data.status === 'success') {
+                Swal.fire('نجاح', 'تم تحديث السعر بنجاح', 'success');
+                dismissSuggestion('dismissed_price_sug', `price_${productId}`, elId);
+            } else {
+                Swal.fire('خطأ', data.message, 'error');
+            }
+        } catch (e) {
+            console.error(e);
+            Swal.fire('خطأ', 'حدث خطأ غير متوقع', 'error');
+        }
+    }
+
+    async function fetchPriceSuggestions() {
+        try {
+            const res = await fetch("{% url 'price_suggestions_api' %}");
+            const data = await fetch(res.url).then(r => r.json());
+            const content = document.getElementById('price-suggestions-content');
+            const badge = document.getElementById('price-impact-badge');
+            
+            badge.classList.remove('animate-pulse', 'bg-amber-100', 'text-amber-700');
+            if (data.total_impact > 0) {
+                badge.classList.add('bg-emerald-100', 'text-emerald-700');
+                badge.innerHTML = `+${data.total_impact} ج.م <span class="text-[8px]">أثر متوقع</span>`;
+            } else {
+                badge.innerText = 'جاهز';
+            }
+            
+            const dismissed = getDismissedSuggestions('dismissed_price_sug');
+            
+            let allSuggs = [...data.warnings, ...data.opportunities];
+            let visibleSuggs = allSuggs.filter(s => !dismissed.includes(`price_${s.product_id}`));
+            
+            let html = '<div class="space-y-3">';
+            if (visibleSuggs.length === 0) {
+                html += `<div class="text-center py-10 text-sm text-gray-400 italic">لا توجد اقتراحات لتعديل الأسعار</div>`;
+            } else {
+                visibleSuggs.forEach(s => {
+                    const elId = `pricesug_${s.product_id}`;
+                    const isOpp = s.action_type === 'increase';
+                    let bgClass = isOpp ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100';
+                    let icon = isOpp ? 'fa-arrow-up-right-dots text-emerald-500' : 'fa-triangle-exclamation text-red-500';
+                    
+                    html += `
+                        <div id="${elId}" class="${bgClass} border rounded-xl p-3 relative group">
+                            <button onclick="dismissSuggestion('dismissed_price_sug', 'price_${s.product_id}', '${elId}')" class="absolute top-2 left-2 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i class="fas fa-times text-xs"></i>
+                            </button>
+                            <div class="flex gap-3">
+                                <div class="mt-1"><i class="fas ${icon}"></i></div>
+                                <div class="w-full">
+                                    <h4 class="font-bold text-gray-800 text-sm truncate pr-4">${s.product_name}</h4>
+                                    <p class="text-xs text-gray-600 mt-0.5">${s.reason_ar}</p>
+                                    <div class="flex justify-between items-center mt-3 bg-white px-2 py-1.5 rounded border border-gray-100">
+                                        <div class="text-center">
+                                            <span class="block text-[10px] text-gray-400">الحالي</span>
+                                            <span class="text-sm font-bold line-through text-gray-500">${s.current_price}</span>
+                                        </div>
+                                        <i class="fas fa-arrow-left text-gray-300 text-xs"></i>
+                                        <div class="text-center">
+                                            <span class="block text-[10px] text-gray-400">المقترح</span>
+                                            <span class="text-sm font-bold text-emerald-600">${s.suggested_price}</span>
+                                        </div>
+                                    </div>
+                                    <button onclick="updatePriceAjax(${s.product_id}, ${s.suggested_price}, '${elId}')" class="mt-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold py-1.5 rounded transition-colors">تطبيق السعر المقترح</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            html += '</div>';
+            content.innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            document.getElementById('price-suggestions-content').innerHTML = '<div class="text-center text-red-500 text-sm mt-10">حدث خطأ</div>';
+        }
+    }
+
+    async function fetchCrmSuggestions() {
+        try {
+            const res = await fetch("{% url 'crm_suggestions_api' %}");
+            const data = await fetch(res.url).then(r => r.json());
+            const content = document.getElementById('crm-suggestions-content');
+            
+            const dismissed = getDismissedSuggestions('dismissed_crm_sug');
+            let visibleSuggestions = data.suggestions.filter(s => !dismissed.includes(`crm_${s.type}_${s.related_customer_id || 'sys'}`));
+
+            let html = '<div class="space-y-3">';
+            if (visibleSuggestions.length === 0) {
+                html += `<div class="text-center py-10 text-sm text-gray-400 italic">لا توجد اقتراحات حالياً</div>`;
+            } else {
+                visibleSuggestions.forEach(s => {
+                    const uniqueId = `crm_${s.type}_${s.related_customer_id || 'sys'}`;
+                    const elId = `crmsug_${uniqueId}`;
+                    let bgClass = s.priority === 'high' ? 'bg-purple-50 border-purple-100' : 'bg-blue-50 border-blue-100';
+                    let iconColor = s.priority === 'high' ? 'text-purple-600' : 'text-blue-500';
+                    
+                    let actionUrl = s.related_customer_id ? `/crm/customers/${s.related_customer_id}/` : '#';
+                    
+                    html += `
+                        <div id="${elId}" class="${bgClass} border rounded-xl p-3 relative group">
+                            <button onclick="dismissSuggestion('dismissed_crm_sug', '${uniqueId}', '${elId}')" class="absolute top-2 left-2 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i class="fas fa-times text-xs"></i>
+                            </button>
+                            <div class="flex gap-3">
+                                <div class="${iconColor} mt-1"><i class="fas ${s.icon}"></i></div>
+                                <div>
+                                    <p class="text-xs text-gray-800 font-medium leading-relaxed">${s.message_ar}</p>
+                                    ${s.related_customer_id ? `<a href="${actionUrl}" class="inline-block mt-2 text-[10px] bg-white border border-gray-200 px-3 py-1 rounded-md font-bold hover:bg-gray-50 transition-colors">${s.action_label}</a>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            html += '</div>';
+            content.innerHTML = html;
+        } catch (e) {
+            console.error(e);
+            document.getElementById('crm-suggestions-content').innerHTML = '<div class="text-center text-red-500 text-sm mt-10">حدث خطأ</div>';
         }
     }
 </script>

@@ -345,3 +345,181 @@ def restart_gunicorn(request):
         messages.error(request, f'حدث خطأ أثناء تشغيل الأوامر: {str(exc)}')
 
     return redirect('error_history')
+
+# ----------------- SIDEBAR PERMISSIONS -----------------
+@login_required
+@require_permission('users', 'edit')
+def user_sidebar_permissions(request, pk):
+    user_obj = get_object_or_404(User.objects.select_related('profile'), pk=pk)
+    profile = user_obj.profile
+    
+    modules = [
+        {
+            'id': 'dashboard', 'name': 'لوحة التحكم', 'icon': 'fas fa-th-large',
+            'sub_links': []
+        },
+        {
+            'id': 'pos', 'name': 'نظام البيع (الكاشير)', 'icon': 'fas fa-calculator',
+            'sub_links': [
+                {'id': 'pos:desktop', 'name': 'كاشير الكمبيوتر', 'icon': 'fas fa-desktop'},
+                {'id': 'pos:mobile', 'name': 'موبايل كاشير', 'icon': 'fas fa-mobile-alt'},
+            ]
+        },
+        {
+            'id': 'financial', 'name': 'الخزنة والشيفتات', 'icon': 'fas fa-vault',
+            'sub_links': []
+        },
+        {
+            'id': 'sales', 'name': 'المبيعات والتشغيل', 'icon': 'fas fa-chart-line',
+            'sub_links': [
+                {'id': 'sales:orders', 'name': 'سجل الفواتير', 'icon': 'fas fa-file-invoice-dollar'},
+                {'id': 'sales:reports', 'name': 'تقارير الأصناف', 'icon': 'fas fa-chart-pie'},
+                {'id': 'sales:refunds', 'name': 'تسجيل مرتجع', 'icon': 'fas fa-reply-all'},
+                {'id': 'sales:expenses', 'name': 'المصروفات', 'icon': 'fas fa-receipt'},
+                {'id': 'financial:statement', 'name': 'كشف الحساب', 'icon': 'fas fa-wallet'},
+                {'id': 'sales:factory', 'name': 'إدارة المصنع', 'icon': 'fas fa-industry'},
+            ]
+        },
+        {
+            'id': 'shipping', 'name': 'الشحن والأونلاين', 'icon': 'fas fa-truck-fast',
+            'sub_links': [
+                {'id': 'shipping:dashboard', 'name': 'متابعة الشحن', 'icon': 'fas fa-box-open'},
+                {'id': 'shipping:companies', 'name': 'شركات الشحن', 'icon': 'fas fa-shipping-fast'},
+            ]
+        },
+        {
+            'id': 'products', 'name': 'إدارة المنتجات', 'icon': 'fas fa-box-open',
+            'sub_links': [
+                {'id': 'products:list', 'name': 'قائمة المنتجات', 'icon': 'fas fa-barcode'},
+                {'id': 'products:bulk_add', 'name': 'إضافة منتجات (Bulk)', 'icon': 'fas fa-plus-circle'},
+                {'id': 'products:costing', 'name': 'حساب التكاليف', 'icon': 'fas fa-calculator'},
+                {'id': 'products:alerts', 'name': 'تنبيهات النواقص', 'icon': 'fas fa-bell'},
+            ]
+        },
+        {
+            'id': 'inventory', 'name': 'المخازن والمشتريات', 'icon': 'fas fa-warehouse',
+            'sub_links': [
+                {'id': 'inventory:warehouses', 'name': 'إدارة المخازن', 'icon': 'fas fa-building'},
+                {'id': 'inventory:transactions', 'name': 'حركات المخزن', 'icon': 'fas fa-history'},
+                {'id': 'inventory:transfer', 'name': 'تحويل مخزون', 'icon': 'fas fa-exchange-alt'},
+                {'id': 'inventory:audit', 'name': 'جرد المخزون', 'icon': 'fas fa-clipboard-check'},
+                {'id': 'inventory:purchase_orders', 'name': 'أوامر الشراء', 'icon': 'fas fa-file-invoice'},
+                {'id': 'inventory:suppliers', 'name': 'الموردين', 'icon': 'fas fa-truck-field'},
+            ]
+        },
+        {
+            'id': 'master_data', 'name': 'البيانات الأساسية', 'icon': 'fas fa-database',
+            'sub_links': [
+                {'id': 'master_data:categories', 'name': 'الأقسام', 'icon': 'fas fa-tags'},
+                {'id': 'master_data:kinds', 'name': 'الأنواع', 'icon': 'fas fa-list'},
+                {'id': 'master_data:sizes', 'name': 'المقاسات', 'icon': 'fas fa-ruler'},
+                {'id': 'master_data:units', 'name': 'وحدات القياس', 'icon': 'fas fa-weight'},
+            ]
+        },
+        {
+            'id': 'crm', 'name': 'العملاء (CRM)', 'icon': 'fas fa-users',
+            'sub_links': []
+        },
+        {
+            'id': 'users', 'name': 'إدارة الصلاحيات والمستخدمين', 'icon': 'fas fa-users-gear',
+            'sub_links': [
+                {'id': 'users:view', 'name': 'المستخدمين والأدوار', 'icon': 'fas fa-users-cog'},
+                {'id': 'users:logs', 'name': 'سجلات الأنشطة', 'icon': 'fas fa-history'},
+                {'id': 'users:errors', 'name': 'سجل أخطاء النظام', 'icon': 'fas fa-bug'},
+                {'id': 'users:broadcast', 'name': 'بث إشعار عام', 'icon': 'fas fa-bullhorn'},
+            ]
+        },
+        {
+            'id': 'settings', 'name': 'الإدارة والنظام (الإعدادات)', 'icon': 'fas fa-sliders',
+            'sub_links': [
+                {'id': 'settings:view', 'name': 'إعدادات النظام', 'icon': 'fas fa-cogs'},
+            ]
+        },
+    ]
+    
+    if request.method == 'POST':
+        selected_modules = request.POST.getlist('modules')
+        selected_set = set(selected_modules)
+        
+        new_perms = {}
+        
+        # Collect all unique top-level module IDs handled by this form
+        all_module_ids = [m['id'] for m in modules]
+        
+        # Build a map of sub-links per module for splitting: 'mod' -> [action, ...]
+        sub_links_map = {}  # e.g. {'sales': ['orders', 'reports', ...], 'financial': ['statement']}
+        for m in modules:
+            mid = m['id']
+            sub_links_map[mid] = []
+            for sub in m.get('sub_links', []):
+                if ':' in sub['id']:
+                    sub_mod, sub_act = sub['id'].split(':')
+                    if sub_mod not in sub_links_map:
+                        sub_links_map[sub_mod] = []
+                    sub_links_map[sub_mod].append(sub_act)
+        
+        for m in modules:
+            mid = m['id']
+            if mid in selected_set:
+                # Module is checked: grant 'view' access
+                new_perms[mid] = ['view']
+            else:
+                # Module is NOT checked: explicit deny to override any role permission
+                new_perms[mid] = ['__denied__']
+        
+        # Now handle sub-links: add granular actions for checked sub-links
+        for selected in selected_set:
+            if ':' in selected:
+                sub_mod, sub_act = selected.split(':')
+                if sub_mod in new_perms and '__denied__' not in new_perms[sub_mod]:
+                    if sub_act not in new_perms[sub_mod]:
+                        new_perms[sub_mod].append(sub_act)
+                elif sub_mod not in new_perms:
+                    # sub_mod might be a secondary module (e.g. 'financial' under 'sales')
+                    new_perms[sub_mod] = ['view', sub_act]
+                elif '__denied__' in new_perms.get(sub_mod, []):
+                    # Parent module was denied but a sub-link was checked; this shouldn't happen
+                    # with our JS, but just in case, grant it.
+                    new_perms[sub_mod] = ['view', sub_act]
+        
+        # Handle special cross-module sub-link: financial:statement is shown under sales section
+        # but stored under 'financial' module. If 'financial:statement' is selected,
+        # we need to add 'statement' to financial perms without fully unlocking the financial module.
+        if 'financial:statement' in selected_set and 'financial' in new_perms:
+            if '__denied__' in new_perms['financial']:
+                # Override the deny specifically for the statement sub-link
+                new_perms['financial'] = ['statement']
+        
+        profile.direct_permissions = new_perms
+        profile.save()
+        
+        UserActivityLog.objects.create(
+            user=request.user, action_type='UPDATE', module='users',
+            description=f'تعديل صلاحيات القائمة الجانبية للمستخدم: {user_obj.username}'
+        )
+        messages.success(request, 'تم حفظ صلاحيات القائمة الجانبية بنجاح.')
+        return redirect('user_detail', pk=user_obj.pk)
+    
+    # GET: Check current effective visibility for the template
+    current_perms = profile.get_all_permissions()
+    dp = profile.direct_permissions or {}
+    
+    for m in modules:
+        mid = m['id']
+        m['has_access'] = (mid in current_perms and ('view' in current_perms[mid] or 'all' in current_perms[mid]))
+        # is_direct means: explicitly granted (not __denied__, not absent)
+        m['is_direct'] = (mid in dp and '__denied__' not in dp[mid] and ('view' in dp[mid] or 'all' in dp[mid]))
+        m['is_denied'] = (mid in dp and '__denied__' in dp[mid])
+        
+        for sub in m.get('sub_links', []):
+            if ':' in sub['id']:
+                sub_mod, sub_act = sub['id'].split(':')
+                sub['has_access'] = (sub_mod in current_perms and (sub_act in current_perms[sub_mod] or 'all' in current_perms[sub_mod]))
+                sub['is_direct'] = (sub_mod in dp and sub_act in dp[sub_mod] and '__denied__' not in dp[sub_mod])
+                sub['is_denied'] = (sub_mod in dp and '__denied__' in dp[sub_mod])
+
+    return render(request, 'accounts/user_sidebar_permissions.html', {
+        'user_obj': user_obj,
+        'modules': modules,
+        'title': f'تخصيص القائمة الجانبية: {user_obj.username}'
+    })

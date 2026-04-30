@@ -11,7 +11,16 @@
                 <i class="fas fa-boxes text-teal-600 ml-2"></i> إضافة منتجات متعددة (Bulk Add)
             </h2>
         </div>
-        <div class="mt-4 flex md:ml-4 md:mt-0 gap-3">
+        <div class="mt-4 flex md:ml-4 md:mt-0 gap-3 flex-wrap">
+            <button type="button" onclick="openQuickModal('category')" class="inline-flex items-center rounded-md bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 shadow-sm ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100 transition-colors">
+                <i class="fas fa-folder-plus ml-2"></i> إضافة قسم
+            </button>
+            <button type="button" onclick="openQuickModal('kind')" class="inline-flex items-center rounded-md bg-purple-50 px-3 py-2 text-sm font-semibold text-purple-700 shadow-sm ring-1 ring-inset ring-purple-200 hover:bg-purple-100 transition-colors">
+                <i class="fas fa-tags ml-2"></i> إضافة نوع
+            </button>
+            <button type="button" onclick="openQuickModal('size')" class="inline-flex items-center rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 shadow-sm ring-1 ring-inset ring-amber-200 hover:bg-amber-100 transition-colors">
+                <i class="fas fa-ruler-combined ml-2"></i> إضافة مقاس
+            </button>
             <button type="button" onclick="addRows(5)" class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">
                 <i class="fas fa-plus ml-2 text-gray-500"></i> إضافة 5 صفوف
             </button>
@@ -53,33 +62,97 @@
     </div>
 
     <!-- Bulk Table -->
-    <div class="flow-root">
-        <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-            <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-                <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg">
-                    <table class="min-w-full divide-y divide-gray-300" id="bulkTable">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th scope="col" class="py-3.5 pl-4 pr-3 text-right text-sm font-semibold text-gray-900 sm:pl-6 w-12">#</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-48">كود المنتج (SKU)</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900">اسم المنتج <span class="text-red-500">*</span></th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-40">القسم</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-40">المورد</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900">المواصفات</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-32">التكلفة</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-32">البيع</th>
-                                <th scope="col" class="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 w-24">الكمية</th>
-                                <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6 w-24">
-                                    <span class="sr-only">حفظ</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200 bg-white">
-                            <!-- Rows inserted via JS -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    <div class="bg-white">
+        <div class="overflow-x-auto w-full relative sm:rounded-lg border border-gray-200 shadow" style="max-height: 75vh;">
+            <table class="min-w-max w-full divide-y divide-gray-300 text-right" id="bulkTable" dir="rtl">
+                <thead class="bg-gray-50 sticky top-0 z-20 shadow-sm">
+                    <tr>
+                        <th scope="col" class="sticky right-0 z-30 bg-gray-50 py-2 pl-2 pr-3 text-xs font-semibold text-gray-900 w-12 border-l border-gray-200 shadow-[1px_0_0_0_#e5e7eb]">#</th>
+                        <th scope="col" class="sticky right-12 z-30 bg-gray-50 px-2 py-2 text-xs font-semibold text-gray-900 w-32 border-l border-gray-200 shadow-[1px_0_0_0_#e5e7eb]">كود المنتج (SKU)</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-44">الباركود (EAN-13)</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-48">اسم المنتج <span class="text-red-500">*</span></th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-32">القسم</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-32">النوع</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-32">المورد</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-32">المقاسات</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-24">الخامة/النقشة/اللون</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-24">التكلفة</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-32">سعر البيع</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-20">الكمية</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-20">الوحدة</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-16">تنبيه</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-20">قطع/شيكارة</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-12 text-center">نشط</th>
+                        <th scope="col" class="px-2 py-2 text-xs font-semibold text-gray-900 w-16 text-center">الصور</th>
+                        <th scope="col" class="relative py-2 pl-3 pr-2 w-24 text-center text-xs font-semibold text-gray-900">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 bg-white">
+                    <!-- Rows inserted via JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Global Image Modal -->
+<div id="imageModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black/40" onclick="closeImageModal()"></div>
+    <div class="relative w-full max-w-lg bg-white rounded-xl shadow-xl border border-gray-200 p-5 z-10">
+        <h3 class="text-lg font-bold text-gray-800 mb-4">صور المنتج (الصف <span id="imageModalRowId"></span>)</h3>
+        <input type="file" id="modalImageInput" accept="image/*" multiple class="block w-full text-sm border border-gray-300 rounded-md p-2 bg-white">
+        <p class="text-[10px] text-gray-400 mt-1">حد أقصى 5 صور</p>
+        <div id="modalImagePreview" class="mt-4 grid grid-cols-5 gap-2"></div>
+        <p id="modalImageMeta" class="text-[10px] text-gray-400 mt-1"></p>
+        
+        <div class="mt-6 flex justify-end gap-2">
+            <button type="button" onclick="closeImageModal()" class="px-4 py-2 rounded-md bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition-colors">تم</button>
+        </div>
+    </div>
+</div>
+
+<div id="quickModalBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden"></div>
+
+<div id="quickModalCategory" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-xl border border-gray-200 p-5">
+        <h3 class="text-lg font-bold text-gray-800 mb-4">إضافة قسم جديد</h3>
+        <input id="quickCategoryName" type="text" class="w-full rounded-md border-gray-300" placeholder="اسم القسم">
+        <div class="mt-4 flex justify-end gap-2">
+            <button type="button" onclick="closeQuickModals()" class="px-4 py-2 rounded-md border">إلغاء</button>
+            <button type="button" onclick="submitQuickCategory()" class="px-4 py-2 rounded-md bg-indigo-600 text-white">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<div id="quickModalKind" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-xl border border-gray-200 p-5">
+        <h3 class="text-lg font-bold text-gray-800 mb-4">إضافة نوع جديد</h3>
+        <div class="space-y-3">
+            <select id="quickKindCategory" class="w-full rounded-md border-gray-300"></select>
+            <input id="quickKindName" type="text" class="w-full rounded-md border-gray-300" placeholder="اسم النوع">
+        </div>
+        <div class="mt-4 flex justify-end gap-2">
+            <button type="button" onclick="closeQuickModals()" class="px-4 py-2 rounded-md border">إلغاء</button>
+            <button type="button" onclick="submitQuickKind()" class="px-4 py-2 rounded-md bg-purple-600 text-white">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<div id="quickModalSize" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-xl shadow-xl border border-gray-200 p-5">
+        <h3 class="text-lg font-bold text-gray-800 mb-4">إضافة مقاس جديد</h3>
+        <div class="grid grid-cols-2 gap-3">
+            <input id="quickSizeName" type="text" class="rounded-md border-gray-300 col-span-2" placeholder="اسم المقاس">
+            <select id="quickSizeType" class="rounded-md border-gray-300">
+                <option value="alpha">حروف</option>
+                <option value="numeric">أرقام</option>
+                <option value="custom" selected>مخصص</option>
+            </select>
+            <input id="quickSizeSort" type="number" min="0" value="0" class="rounded-md border-gray-300" placeholder="الترتيب">
+        </div>
+        <div class="mt-4 flex justify-end gap-2">
+            <button type="button" onclick="closeQuickModals()" class="px-4 py-2 rounded-md border">إلغاء</button>
+            <button type="button" onclick="submitQuickSize()" class="px-4 py-2 rounded-md bg-amber-600 text-white">حفظ</button>
         </div>
     </div>
 </div>
@@ -87,10 +160,34 @@
 <script>
     let rowCount = 0;
     const startSku = {{ start_sku|default:"10001" }};
+    const categoriesData = [{% for cat in categories %}{id: {{ cat.id }}, name: "{{ cat.name|escapejs }}"},{% endfor %}];
+    const suppliersData = [{% for sup in suppliers %}{id: {{ sup.id }}, name: "{{ sup.name|escapejs }}"},{% endfor %}];
+    const sizesData = [{% for s in sizes %}{id: {{ s.id }}, name: "{{ s.name|escapejs }}"},{% endfor %}];
+    const kindsData = [{% for k in kinds %}{id: {{ k.id }}, category_id: {{ k.category_id }}, name: "{{ k.name|escapejs }}"},{% endfor %}];
 
     document.addEventListener('DOMContentLoaded', function() {
-        addRows(10); // Start with 10 rows
+        addRows(10);
+        fillQuickKindCategories();
+        
+        document.getElementById('modalImageInput').addEventListener('change', function() {
+            if (currentImageRowId === null) return;
+            const rowInput = document.getElementById(`images-input-${currentImageRowId}`);
+            rowInput.files = this.files;
+            renderModalImagePreview();
+            const countSpan = document.getElementById(`images-count-${currentImageRowId}`);
+            countSpan.textContent = `${this.files.length} صور`;
+        });
     });
+
+    function categoryOptions() {
+        return '<option value="">-- اختر --</option>' + categoriesData.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    }
+    function supplierOptions() {
+        return '<option value="">-- اختر --</option>' + suppliersData.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    }
+    function sizeOptions() {
+        return sizesData.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    }
 
     function addRows(count) {
         const tbody = document.querySelector('#bulkTable tbody');
@@ -99,122 +196,249 @@
             const tr = document.createElement('tr');
             tr.id = `row-${rowCount}`;
             tr.className = 'hover:bg-gray-50 transition-colors';
-            
-            // Categories Options
-            let categoriesOpts = '<option value="">-- اختر --</option>';
-            {% for cat in categories %}
-                categoriesOpts += `<option value="{{ cat.id }}">{{ cat.name }}</option>`;
-            {% endfor %}
-
-            // Suppliers Options
-            let suppliersOpts = '<option value="">-- اختر --</option>';
-            {% for sup in suppliers %}
-                suppliersOpts += `<option value="{{ sup.id }}">{{ sup.name }}</option>`;
-            {% endfor %}
 
             tr.innerHTML = `
-                <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-500 sm:pl-6 text-center">${rowCount}</td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                <td class="sticky right-0 z-10 bg-white py-2 pl-2 pr-3 text-sm font-medium text-gray-500 text-center border-l border-gray-200 shadow-[1px_0_0_0_#e5e7eb]">${rowCount}</td>
+                <td class="sticky right-12 z-10 bg-white px-2 py-2 text-sm text-gray-500 border-l border-gray-200 shadow-[1px_0_0_0_#e5e7eb]">
                     <div class="flex rounded-md shadow-sm">
-                        <input type="text" name="sku" class="sku-input block w-full rounded-r-md border-0 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="SKU">
-                        <button type="button" onclick="autoIncrementSku(this)" tabindex="-1" class="relative -mr-px inline-flex items-center gap-x-1.5 rounded-l-md px-2 py-1.5 text-xs font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
-                            +1
+                        <input type="text" name="sku" class="sku-input block w-full rounded-r-md border-0 py-1 px-2 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm" placeholder="SKU" oninput="updateBarcode(this)">
+                        <button type="button" onclick="autoIncrementSku(this)" tabindex="-1" class="relative -mr-px inline-flex items-center gap-x-1.5 rounded-l-md px-2 py-1 text-xs font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50" title="زيادة الكود">+1</button>
+                    </div>
+                </td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <div class="flex rounded-md shadow-sm">
+                        <input type="text" name="barcode" class="barcode-input block w-full rounded-r-md border-0 py-1 px-2 text-gray-900 ring-1 ring-inset ring-gray-300 bg-gray-100 sm:text-sm placeholder:text-gray-400 focus:ring-0" placeholder="EAN-13" readonly tabindex="-1">
+                        <button type="button" onclick="copyBarcode(this)" tabindex="-1" class="relative -mr-px inline-flex items-center rounded-l-md px-2 py-1 text-gray-500 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 bg-white" title="نسخ">
+                            <i class="fas fa-copy"></i>
                         </button>
                     </div>
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <input type="text" name="name" required class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="اسم المنتج">
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <input type="text" name="name" required class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm" placeholder="اسم المنتج">
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <select name="category" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6">
-                        ${categoriesOpts}
-                    </select>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <select name="category" class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm">${categoryOptions()}</select>
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <select name="supplier" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6">
-                        ${suppliersOpts}
-                    </select>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <select name="kind" class="kind-select block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm"><option value="">-- اختر --</option></select>
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <input type="text" name="material" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="مواصفات">
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <select name="supplier" class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm">${supplierOptions()}</select>
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <div class="relative rounded-md shadow-sm">
-                        <input type="number" name="cost_price" step="0.01" class="block w-full rounded-md border-0 py-1.5 pr-2 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="0.00">
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <select name="sizes" multiple class="size-multi block w-full rounded-md border-0 py-1 px-1 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-xs h-16 scrollbar-thin">${sizeOptions()}</select>
+                </td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <div class="flex flex-col gap-1">
+                        <input type="text" name="material" class="block w-full rounded-md border-0 py-0.5 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 text-[11px]" placeholder="الخامة">
+                        <input type="text" name="pattern" class="block w-full rounded-md border-0 py-0.5 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 text-[11px]" placeholder="النقشة">
+                        <input type="text" name="color" class="block w-full rounded-md border-0 py-0.5 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 text-[11px]" placeholder="اللون">
                     </div>
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <div class="relative rounded-md shadow-sm">
-                        <input type="number" name="sell_price" step="0.01" class="block w-full rounded-md border-0 py-1.5 pr-2 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6" placeholder="0.00">
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500"><input type="number" name="cost_price" step="0.01" class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 ring-1 ring-inset ring-gray-300 sm:text-sm" placeholder="0.00"></td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500 w-32">
+                    <div class="flex flex-col gap-1 w-full">
+                        <div class="flex rounded-md shadow-sm w-full" role="group">
+                            <button type="button" onclick="switchPriceTab(this, 'retail')" class="price-tab-btn w-1/3 px-1 py-0.5 text-[10px] font-medium text-white bg-teal-600 border border-teal-600 rounded-r-md transition-colors">قطاعي</button>
+                            <button type="button" onclick="switchPriceTab(this, 'semi')" class="price-tab-btn w-1/3 px-1 py-0.5 text-[10px] font-medium text-teal-700 bg-white border-y border-teal-600 transition-colors">نص</button>
+                            <button type="button" onclick="switchPriceTab(this, 'whole')" class="price-tab-btn w-1/3 px-1 py-0.5 text-[10px] font-medium text-teal-700 bg-white border border-teal-600 rounded-l-md transition-colors">جملة</button>
+                        </div>
+                        <div class="relative w-full">
+                            <input type="number" name="price_retail" step="0.01" class="price-input price-retail block w-full rounded-md border-0 py-1 px-2 text-gray-900 ring-1 ring-inset ring-gray-300 sm:text-sm" placeholder="قطاعي">
+                            <input type="number" name="price_semi_wholesale" step="0.01" class="price-input price-semi hidden block w-full rounded-md border-0 py-1 px-2 text-gray-900 ring-1 ring-inset ring-gray-300 sm:text-sm" placeholder="نص جملة">
+                            <input type="number" name="price_wholesale" step="0.01" class="price-input price-wholesale hidden block w-full rounded-md border-0 py-1 px-2 text-gray-900 ring-1 ring-inset ring-gray-300 sm:text-sm" placeholder="جملة">
+                        </div>
                     </div>
                 </td>
-                
-                <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                    <input type="number" name="quantity" step="1" value="0" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-teal-600 sm:text-sm sm:leading-6 text-center">
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500"><input type="number" name="quantity" step="1" value="0" class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 sm:text-sm text-center"></td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500">
+                    <select name="unit_measure" class="block w-full rounded-md border-0 py-1 px-1 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 sm:text-sm">
+                        <option value="PCS" selected>قطعة</option><option value="MTR">متر</option><option value="YRD">ياردة</option><option value="ROLL">رول/توب</option><option value="KG">كيلوجرام</option>
+                    </select>
                 </td>
-                
-                <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-center text-sm font-medium sm:pr-6">
-                    <div class="flex items-center justify-center gap-2">
-                        <button type="button" onclick="saveRow(${rowCount})" class="save-btn text-teal-600 hover:text-teal-900 transition-colors p-1 rounded hover:bg-teal-50">
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500"><input type="number" name="low_stock_threshold" step="0.01" value="48" class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 sm:text-sm text-center"></td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500"><input type="number" name="pieces_per_package" step="1" value="48" min="1" class="block w-full rounded-md border-0 py-1 px-2 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 sm:text-sm text-center"></td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500 text-center"><input type="checkbox" name="is_active" checked class="h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-600"></td>
+                <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-500 text-center">
+                    <button type="button" onclick="openImageModal(${rowCount})" class="text-indigo-600 hover:text-indigo-900 p-1.5 bg-indigo-50 hover:bg-indigo-100 rounded transition-colors" title="إضافة صور">
+                        <i class="fas fa-camera"></i>
+                    </button>
+                    <input type="file" name="images" accept="image/*" multiple class="row-image-input hidden" id="images-input-${rowCount}">
+                    <span class="text-[10px] text-gray-500 block mt-1" id="images-count-${rowCount}">0 صور</span>
+                </td>
+                <td class="relative whitespace-nowrap py-2 pl-3 pr-2 text-center text-sm font-medium">
+                    <div class="flex items-center justify-center gap-1.5">
+                        <button type="button" onclick="saveRow(${rowCount})" class="save-btn text-teal-600 hover:text-teal-900 transition-colors p-1.5 rounded-full hover:bg-teal-50" title="حفظ">
                             <i class="fas fa-save text-lg"></i>
                         </button>
-                        <span class="status-icon w-6 h-6 flex items-center justify-center"></span>
+                        <button type="button" onclick="deleteRow(${rowCount})" class="text-red-600 hover:text-red-900 transition-colors p-1.5 rounded-full hover:bg-red-50" title="حذف">
+                            <i class="fas fa-trash text-lg"></i>
+                        </button>
+                        <span class="status-icon w-6 h-6 flex items-center justify-center hidden"></span>
                     </div>
                 </td>
             `;
             tbody.appendChild(tr);
+            const categorySelect = tr.querySelector('select[name="category"]');
+            categorySelect.addEventListener('change', () => populateKindsForRow(tr, categorySelect.value));
+            bindRetailMirroring(tr);
         }
+        if (rowCount === count) {
+            const firstInput = document.querySelector('#row-1 .sku-input');
+            if (firstInput) {
+                firstInput.value = startSku;
+                updateBarcode(firstInput);
+            }
+        }
+    }
+
+    function switchPriceTab(btn, type) {
+        const container = btn.closest('div.w-full').parentElement;
+        container.querySelectorAll('.price-tab-btn').forEach(b => {
+            b.classList.remove('bg-teal-600', 'text-white');
+            b.classList.add('bg-white', 'text-teal-700');
+        });
+        btn.classList.remove('bg-white', 'text-teal-700');
+        btn.classList.add('bg-teal-600', 'text-white');
         
-        // Auto-fill SKU for first empty row if it's the very first load
-        if(rowCount === count) {
-             const firstInput = document.querySelector('#row-1 .sku-input');
-             if(firstInput) firstInput.value = startSku;
+        container.querySelectorAll('.price-input').forEach(inp => inp.classList.add('hidden'));
+        if (type === 'retail') container.querySelector('.price-retail').classList.remove('hidden');
+        if (type === 'semi') container.querySelector('.price-semi').classList.remove('hidden');
+        if (type === 'whole') container.querySelector('.price-wholesale').classList.remove('hidden');
+    }
+
+    function deleteRow(rowId) {
+        const row = document.getElementById(`row-${rowId}`);
+        if (row) {
+            row.remove();
         }
+    }
+
+    function generateEAN13fromSKU(sku) {
+        if (!sku) return '';
+        let digits = sku.replace(/\D/g, '').padStart(12, '0').slice(-12);
+        let sum = 0;
+        for (let i = 0; i < 12; i++) {
+            sum += parseInt(digits[i]) * (i % 2 === 0 ? 1 : 3);
+        }
+        let checkDigit = (10 - (sum % 10)) % 10;
+        return digits + checkDigit;
+    }
+
+    function updateBarcode(skuInput) {
+        const row = skuInput.closest('tr');
+        const barcodeInput = row.querySelector('.barcode-input');
+        if (barcodeInput) {
+            barcodeInput.value = generateEAN13fromSKU(skuInput.value);
+        }
+    }
+
+    function copyBarcode(btn) {
+        const input = btn.previousElementSibling;
+        if (input && input.value) {
+            navigator.clipboard.writeText(input.value);
+            const icon = btn.querySelector('i');
+            icon.className = 'fas fa-check text-green-500';
+            setTimeout(() => {
+                icon.className = 'fas fa-copy';
+            }, 1000);
+        }
+    }
+
+    let currentImageRowId = null;
+
+    function openImageModal(rowId) {
+        currentImageRowId = rowId;
+        document.getElementById('imageModalRowId').textContent = rowId;
+        const rowInput = document.getElementById(`images-input-${rowId}`);
+        const modalInput = document.getElementById('modalImageInput');
+        
+        modalInput.files = rowInput.files;
+        renderModalImagePreview();
+        
+        document.getElementById('imageModal').classList.remove('hidden');
+    }
+
+    function closeImageModal() {
+        document.getElementById('imageModal').classList.add('hidden');
+    }
+
+    function renderModalImagePreview() {
+        const input = document.getElementById('modalImageInput');
+        const previewContainer = document.getElementById('modalImagePreview');
+        const metaContainer = document.getElementById('modalImageMeta');
+        
+        previewContainer.innerHTML = '';
+        const files = Array.from(input.files || []).filter(f => f.type && f.type.startsWith('image/'));
+        const filesToShow = files.slice(0, 5);
+
+        filesToShow.forEach((file, idx) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'relative';
+            const img = document.createElement('img');
+            img.className = 'w-full h-12 object-cover rounded border border-gray-200';
+            img.alt = `preview-${idx + 1}`;
+            wrapper.appendChild(img);
+            previewContainer.appendChild(wrapper);
+
+            const reader = new FileReader();
+            reader.onload = (e) => { img.src = e.target.result; };
+            reader.readAsDataURL(file);
+        });
+
+        if (files.length === 0) {
+            metaContainer.textContent = '';
+            return;
+        }
+
+        if (files.length > 5) {
+            metaContainer.className = 'text-[10px] text-amber-600 mt-1 font-semibold';
+            metaContainer.textContent = `تم اختيار ${files.length} صور، سيتم رفع أول 5 صور فقط.`;
+        } else {
+            metaContainer.className = 'text-[10px] text-gray-500 mt-1';
+            metaContainer.textContent = `تم اختيار ${files.length} صورة.`;
+        }
+    }
+
+    function bindRetailMirroring(row) {
+        const retail = row.querySelector('.price-retail');
+        const semi = row.querySelector('.price-semi');
+        const wholesale = row.querySelector('.price-wholesale');
+        retail?.addEventListener('input', () => {
+            if (!semi.value) semi.value = retail.value;
+            if (!wholesale.value) wholesale.value = retail.value;
+        });
+    }
+
+    function populateKindsForRow(row, categoryId) {
+        const kindSelect = row.querySelector('select[name="kind"]');
+        if (!kindSelect) return;
+        kindSelect.innerHTML = '<option value="">-- اختر --</option>';
+        if (!categoryId) return;
+        kindsData.filter(k => String(k.category_id) === String(categoryId)).forEach(k => {
+            const opt = document.createElement('option');
+            opt.value = k.id;
+            opt.textContent = k.name;
+            kindSelect.appendChild(opt);
+        });
     }
 
     function autoIncrementSku(btn) {
         const currentRow = btn.closest('tr');
         const currentInput = currentRow.querySelector('.sku-input');
-        
-        // Try to find previous SKU in DOM
         let prevRow = currentRow.previousElementSibling;
         let foundSku = null;
-
-        while(prevRow) {
+        while (prevRow) {
             const prevInput = prevRow.querySelector('.sku-input');
-            if(prevInput && prevInput.value) {
-                foundSku = prevInput.value;
-                break;
-            }
+            if (prevInput && prevInput.value) { foundSku = prevInput.value; break; }
             prevRow = prevRow.previousElementSibling;
         }
-
-        if (foundSku) {
-            // Check if it's a number
-            if (!isNaN(foundSku)) {
-                currentInput.value = parseInt(foundSku) + 1;
-            } else {
-                // Try to extract number from string
-                const match = foundSku.match(/(\d+)$/);
-                if (match) {
-                    const number = parseInt(match[1]);
-                    const prefix = foundSku.slice(0, match.index);
-                    currentInput.value = prefix + (number + 1);
-                } else {
-                    alert('لا يمكن استنتاج التسلسل الرقمي من الـ SKU السابق.');
-                }
-            }
+        if (foundSku && !isNaN(foundSku)) {
+            currentInput.value = parseInt(foundSku) + 1;
         } else {
-            // Use global start SKU if no previous row
-             currentInput.value = startSku;
+            currentInput.value = startSku;
         }
+        updateBarcode(currentInput);
     }
 
     function getCookie(name) {
@@ -234,73 +458,97 @@
 
     async function saveRow(rowId) {
         const row = document.getElementById(`row-${rowId}`);
-        const inputs = row.querySelectorAll('input, select');
-        const data = {};
-        
-        // Collect data
-        let hasData = false;
-        inputs.forEach(input => {
-            data[input.name] = input.value;
-            if(input.value && input.name !== 'quantity') hasData = true; 
-        });
+        const formData = new FormData();
+        const sku = row.querySelector('input[name="sku"]').value.trim();
+        const name = row.querySelector('input[name="name"]').value.trim();
+        if (!sku || !name) return alert(`الرجاء إدخال الاسم و SKU للصف رقم ${rowId}`);
 
-        // Basic validation before network request
-        if (!data['sku'] || !data['name']) {
-             alert(`الرجاء إدخال الاسم و SKU للصف رقم ${rowId}`);
-             return;
+        row.querySelectorAll('input, select').forEach(input => {
+            if (!input.name || input.type === 'file') return;
+            if (input.type === 'checkbox') { formData.append(input.name, input.checked ? '1' : '0'); return; }
+            if (input.multiple) {
+                const selected = Array.from(input.selectedOptions).map(o => o.value).filter(Boolean);
+                formData.append('sizes_selected', selected.join(','));
+                return;
+            }
+            formData.append(input.name, input.value);
+        });
+        formData.append('warehouse_id', document.getElementById('globalWarehouse').value);
+        const imgInput = row.querySelector('.row-image-input');
+        if (imgInput?.files?.length) {
+            // Compress each image client‑side before sending
+            const compressImage = file => {
+                return new Promise(resolve => {
+                    const img = new Image();
+                    const reader = new FileReader();
+                    reader.onload = e => { img.src = e.target.result; };
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const maxWidth = 1280;
+                        const scale = Math.min(1, maxWidth / img.width);
+                        canvas.width = img.width * scale;
+                        canvas.height = img.height * scale;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        canvas.toBlob(blob => resolve(blob), 'image/jpeg', 0.7);
+                    };
+                    reader.readAsDataURL(file);
+                });
+            };
+            const filesArray = Array.from(imgInput.files).slice(0, 5);
+            for (const f of filesArray) {
+                try {
+                    const compressedBlob = await compressImage(f);
+                    formData.append('images', compressedBlob, f.name);
+                } catch (e) {
+                    // Fallback to original file if compression fails
+                    formData.append('images', f);
+                }
+            }
         }
 
-        // Add warehouse context
-        data['warehouse_id'] = document.getElementById('globalWarehouse').value;
-
-        // Visual Feedback - Loading
         const btn = row.querySelector('.save-btn');
-        const icon = row.querySelector('.status-icon');
+        const iconContainer = row.querySelector('.status-icon');
         const originalBtnInner = btn.innerHTML;
-        
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         btn.disabled = true;
         btn.classList.add('opacity-50', 'cursor-not-allowed');
-        icon.innerHTML = '';
+        iconContainer.classList.add('hidden');
+        iconContainer.innerHTML = '';
 
         try {
             const response = await fetch("{% url 'bulk_product_save_ajax' %}", {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': getCookie('csrftoken')
-                },
-                body: JSON.stringify(data)
+                headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                body: formData
             });
-
             const result = await response.json();
-
             if (result.success) {
-                // Success styling
                 row.classList.remove('hover:bg-gray-50');
                 row.classList.add('bg-green-50');
+                iconContainer.innerHTML = '<i class="fas fa-check-circle text-green-600 text-lg"></i>';
+                iconContainer.classList.remove('hidden');
                 
-                icon.innerHTML = '<i class="fas fa-check-circle text-green-600 text-lg"></i>';
-                btn.remove(); // Remove save button after success
+                btn.remove();
+                const delBtn = row.querySelector('.text-red-600');
+                if (delBtn) delBtn.remove();
                 
-                // Lock inputs
-                inputs.forEach(input => {
+                row.querySelectorAll('input, select, button').forEach(input => {
                     input.disabled = true;
-                    input.classList.add('bg-gray-100', 'text-gray-500');
+                    if (input.type !== 'button') {
+                        input.classList.add('bg-gray-100', 'text-gray-500');
+                    }
                 });
             } else {
-                // Error styling
                 row.classList.add('bg-red-50');
-                icon.innerHTML = '<i class="fas fa-exclamation-circle text-red-600 text-lg cursor-help" title="' + result.error + '"></i>';
-                
+                iconContainer.innerHTML = '<i class="fas fa-exclamation-circle text-red-600 text-lg cursor-help" title="' + result.error + '"></i>';
+                iconContainer.classList.remove('hidden');
                 btn.innerHTML = originalBtnInner;
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'cursor-not-allowed');
-                
                 alert(`خطأ في الصف ${rowId}: ${result.error}`);
             }
         } catch (error) {
-            console.error('Error:', error);
             row.classList.add('bg-red-50');
             btn.innerHTML = originalBtnInner;
             btn.disabled = false;
@@ -311,32 +559,102 @@
 
     async function saveAll() {
         const rows = document.querySelectorAll('#bulkTable tbody tr');
-        let savedCount = 0;
-        let pendingRows = [];
-
-        // Collect rows that have data and aren't saved yet
+        const pendingRows = [];
         for (const row of rows) {
-            if (row.querySelector('input').disabled) continue; // Skip already saved
-            
-            const sku = row.querySelector('input[name="sku"]').value;
+            const firstInput = row.querySelector('input[name="sku"]');
+            if (firstInput?.disabled) continue;
+            const sku = firstInput.value;
             const name = row.querySelector('input[name="name"]').value;
-            
-            if (sku && name) {
-                pendingRows.push(row);
-            }
+            if (sku && name) pendingRows.push(row);
         }
-
-        if (pendingRows.length === 0) {
-            alert('لم يتم العثور على صفوف جديدة جاهزة للحفظ (تأكد من إدخال الاسم و SKU).');
-            return;
-        }
-
-        // Process sequentially to avoid overwhelming server or race conditions with SKU if logic was server-side
+        if (pendingRows.length === 0) return alert('لم يتم العثور على صفوف جديدة جاهزة للحفظ (تأكد من إدخال الاسم و SKU).');
         for (const row of pendingRows) {
             const rowId = row.id.split('-')[1];
             await saveRow(rowId);
-            savedCount++;
         }
+    }
+
+    function openQuickModal(type) {
+        document.getElementById('quickModalBackdrop').classList.remove('hidden');
+        document.getElementById('quickModalCategory').classList.add('hidden');
+        document.getElementById('quickModalKind').classList.add('hidden');
+        document.getElementById('quickModalSize').classList.add('hidden');
+        if (type === 'category') document.getElementById('quickModalCategory').classList.remove('hidden');
+        if (type === 'kind') { fillQuickKindCategories(); document.getElementById('quickModalKind').classList.remove('hidden'); }
+        if (type === 'size') document.getElementById('quickModalSize').classList.remove('hidden');
+    }
+    function closeQuickModals() {
+        document.getElementById('quickModalBackdrop').classList.add('hidden');
+        document.getElementById('quickModalCategory').classList.add('hidden');
+        document.getElementById('quickModalKind').classList.add('hidden');
+        document.getElementById('quickModalSize').classList.add('hidden');
+    }
+    function fillQuickKindCategories() {
+        const sel = document.getElementById('quickKindCategory');
+        sel.innerHTML = '<option value="">-- اختر القسم --</option>' + categoriesData.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    }
+    function refreshCategorySelects() {
+        document.querySelectorAll('select[name="category"]').forEach(sel => {
+            const v = sel.value;
+            sel.innerHTML = categoryOptions();
+            sel.value = v;
+        });
+        fillQuickKindCategories();
+    }
+    function refreshSizeSelects() {
+        document.querySelectorAll('select[name="sizes"]').forEach(sel => {
+            const selected = Array.from(sel.selectedOptions).map(o => o.value);
+            sel.innerHTML = sizeOptions();
+            selected.forEach(v => {
+                const opt = sel.querySelector(`option[value="${v}"]`);
+                if (opt) opt.selected = true;
+            });
+        });
+    }
+    async function submitQuickCategory() {
+        const name = document.getElementById('quickCategoryName').value.trim();
+        if (!name) return alert('اسم القسم مطلوب');
+        const fd = new FormData(); fd.append('name', name);
+        const res = await fetch("/products/api/products/bulk/quick-add/category/", { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd });
+        const out = await res.json();
+        if (!out.success) return alert(out.error || 'خطأ');
+        categoriesData.push({id: out.id, name: out.name});
+        document.getElementById('quickCategoryName').value = '';
+        refreshCategorySelects();
+        closeQuickModals();
+    }
+    async function submitQuickKind() {
+        const name = document.getElementById('quickKindName').value.trim();
+        const category_id = document.getElementById('quickKindCategory').value;
+        if (!name || !category_id) return alert('اختر القسم واسم النوع');
+        const fd = new FormData(); fd.append('name', name); fd.append('category_id', category_id);
+        const res = await fetch("/products/api/products/bulk/quick-add/kind/", { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd });
+        const out = await res.json();
+        if (!out.success) return alert(out.error || 'خطأ');
+        kindsData.push({id: out.id, category_id: parseInt(out.category_id), name: out.name});
+        document.getElementById('quickKindName').value = '';
+        closeQuickModals();
+        document.querySelectorAll('#bulkTable tbody tr').forEach(row => {
+            const catSel = row.querySelector('select[name="category"]');
+            populateKindsForRow(row, catSel?.value || '');
+        });
+    }
+    async function submitQuickSize() {
+        const name = document.getElementById('quickSizeName').value.trim();
+        const size_type = document.getElementById('quickSizeType').value;
+        const sort_order = document.getElementById('quickSizeSort').value || '0';
+        if (!name) return alert('اسم المقاس مطلوب');
+        const fd = new FormData();
+        fd.append('name', name);
+        fd.append('size_type', size_type);
+        fd.append('sort_order', sort_order);
+        const res = await fetch("/products/api/products/bulk/quick-add/size/", { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd });
+        const out = await res.json();
+        if (!out.success) return alert(out.error || 'خطأ');
+        sizesData.push({id: out.id, name: out.name});
+        document.getElementById('quickSizeName').value = '';
+        refreshSizeSelects();
+        closeQuickModals();
     }
 </script>
 {% endblock %}

@@ -22,6 +22,9 @@
             </div>
         </div>
         <div class="flex flex-wrap gap-2">
+            <a href="{% url 'user_sidebar_permissions' user_obj.pk %}" class="px-5 py-2.5 bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition font-bold shadow-lg shadow-teal-200 flex items-center gap-2">
+                <i class="fas fa-list-check"></i> صلاحيات القائمة
+            </a>
             <a href="{% url 'user_edit' user_obj.pk %}" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition font-bold shadow-lg shadow-indigo-200 flex items-center gap-2">
                 <i class="fas fa-pen"></i> تعديل البيانات
             </a>

@@ -167,6 +167,71 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Additional Data Card -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b">بيانات إضافية</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">الباركود</span>
+                        <span class="font-semibold text-gray-700 font-mono">{{ product.barcode|default:"-" }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">النوع</span>
+                        <span class="font-semibold text-gray-700">{{ product.kind.name|default:"-" }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg md:col-span-2">
+                        <span class="text-xs text-gray-500 block mb-1">المقاسات</span>
+                        {% with size_list=product.sizes.all %}
+                            {% if size_list %}
+                                <div class="flex flex-wrap gap-2">
+                                    {% for s in size_list %}
+                                        <span class="px-2 py-1 rounded-md bg-amber-50 border border-amber-100 text-amber-700 text-xs font-semibold">{{ s.name }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <span class="font-semibold text-gray-700">-</span>
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">وحدة القياس</span>
+                        <span class="font-semibold text-gray-700">{{ product.get_unit_measure_display }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">قطع في الشيكارة</span>
+                        <span class="font-semibold text-gray-700">{{ product.pieces_per_package }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">حد التنبيه للنواقص</span>
+                        <span class="font-semibold text-gray-700">{{ product.low_stock_threshold }}</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <span class="text-xs text-gray-500 block mb-1">آخر تحديث</span>
+                        <span class="font-semibold text-gray-700">{{ product.updated_at|date:"Y-m-d H:i" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Photos Card -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b">صور المنتج</h3>
+                {% with imgs=product.images.all %}
+                    {% if imgs %}
+                        <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            {% for img in imgs %}
+                                <a href="{{ img.image_data }}" target="_blank" class="block group">
+                                    <img src="{{ img.image_data }}" alt="Product image {{ forloop.counter }}" class="w-full h-40 object-cover rounded-lg border border-gray-100 shadow-sm group-hover:opacity-90 transition">
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-sm text-gray-400 bg-gray-50 border border-gray-100 rounded-lg p-4">
+                            لا توجد صور مرفوعة لهذا المنتج.
+                        </div>
+                    {% endif %}
+                {% endwith %}
+            </div>
         </div>
 
         <!-- Sidebar Info (Stock & Price) -->

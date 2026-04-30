@@ -18,166 +18,136 @@
     </div>
     {% endif %}
 
-    <!-- Top Bar: Shift Info & Warehouse Selection -->
-    <div class="bg-white p-3 rounded-lg shadow-sm border border-gray-200 mb-3 flex flex-col xl:flex-row justify-between items-center gap-4">
-
-        <!-- Info Widget Group (Shift + Warehouse) -->
-        <div class="flex items-center gap-3 w-full xl:w-auto overflow-x-auto no-scrollbar shrink-0">
+    <!-- Top Bar: Consolidated and Uniform -->
+    <div class="bg-white p-2.5 rounded-lg shadow-sm border border-gray-200 mb-3 flex flex-wrap xl:flex-nowrap items-end gap-3 w-full">
+        
+        <!-- Right side (RTL): Shift & Help -->
+        <div class="flex items-center gap-2 shrink-0 order-1">
+            <button onclick="openHelpModal()" class="h-[42px] w-[42px] flex items-center justify-center bg-indigo-50 text-indigo-600 rounded-lg border border-indigo-100 hover:bg-indigo-100 transition shadow-sm" title="دليل الاستخدام">
+                <i class="fa-solid fa-circle-info text-xl"></i>
+            </button>
 
             <!-- Shift Info Widget -->
-            <div class="flex items-center gap-3 bg-gray-50 px-3 py-2 rounded-lg border border-gray-100 shadow-sm shrink-0">
+            <div class="h-[42px] flex items-center gap-3 bg-gray-50 px-3 rounded-lg border border-gray-100 shadow-sm">
                 {% if current_shift %}
-                <div class="flex items-center gap-2 border-l border-gray-200 pl-3 ml-3">
-                    <span class="relative flex h-3 w-3">
+                <div class="flex items-center gap-2 border-l border-gray-200 pl-3 ml-3 h-full">
+                    <span class="relative flex h-2.5 w-2.5">
                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
                     </span>
-                    <div class="flex flex-col">
-                        <span class="text-[10px] font-bold text-gray-500 uppercase">شيفت نشط</span>
-                        <span class="text-xs font-bold text-gray-800" id="shiftTimer">00:00:00</span>
+                    <div class="flex flex-col justify-center">
+                        <span class="text-[9px] font-bold text-gray-500 uppercase leading-none mb-1">شيفت نشط</span>
+                        <span class="text-xs font-bold text-gray-800 leading-none" id="shiftTimer">00:00:00</span>
                     </div>
                 </div>
-                <div class="flex flex-col">
-                    <span class="text-[10px] font-bold text-gray-500 uppercase">فواتير</span>
-                    <span class="text-xs font-bold text-teal-600">{{ shift_invoices_count }} فاتورة</span>
+                <div class="flex flex-col justify-center h-full">
+                    <span class="text-[9px] font-bold text-gray-500 uppercase leading-none mb-1">فواتير</span>
+                    <span class="text-xs font-bold text-teal-600 leading-none">{{ shift_invoices_count }} فاتورة</span>
                 </div>
-                <!-- Hidden inputs for timer logic -->
                 <input type="hidden" id="shiftStartTime" value="{{ shift_start_time }}">
                 {% else %}
-                <div class="flex items-center gap-2">
-                    <span class="relative flex h-3 w-3">
-                        <span class="relative inline-flex rounded-full h-3 w-3 bg-gray-400"></span>
+                <div class="flex items-center gap-2 h-full">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-gray-400"></span>
                     </span>
-                    <span class="text-xs font-bold text-gray-500">لا يوجد شيفت مفتوح</span>
+                    <span class="text-xs font-bold text-gray-500">لا يوجد شيفت</span>
                 </div>
                 {% endif %}
             </div>
 
-            <!-- Warehouse Selection Widget -->
-            <div class="flex items-center gap-2 bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 shadow-sm whitespace-nowrap shrink-0 transition hover:shadow-md">
-                <i class="fa-solid fa-warehouse text-blue-500"></i>
-                <div class="flex flex-col relative min-w-[120px]">
-                    <span class="text-[10px] font-bold text-gray-500 uppercase">مخزن الصرف (تحديد)</span>
-                    <select id="warehouseSelect" onchange="changeWarehouse(this.value)"
-                        class="appearance-none bg-transparent border-none p-0 pr-0 text-xs font-bold text-blue-700 focus:ring-0 cursor-pointer w-full">
+            <!-- Warehouse Selection -->
+            <div class="h-[42px] flex items-center gap-2 bg-blue-50 px-3 rounded-lg border border-blue-100 shadow-sm transition hover:shadow-md">
+                <i class="fa-solid fa-warehouse text-blue-500 text-sm"></i>
+                <div class="flex flex-col justify-center relative min-w-[100px] h-full">
+                    <span class="text-[9px] font-bold text-gray-500 uppercase leading-none mb-1">مخزن الصرف</span>
+                    <select id="warehouseSelect" onchange="changeWarehouse(this.value)" class="appearance-none bg-transparent border-none p-0 pr-0 text-xs font-bold text-blue-700 focus:ring-0 cursor-pointer w-full leading-none">
                         {% for w in warehouses %}
                         <option value="{{ w.id }}" {% if active_warehouse.id == w.id %}selected{% endif %}>{{ w.name }}</option>
                         {% endfor %}
                     </select>
-                    <!-- Custom Arrow -->
-                    <div class="pointer-events-none absolute bottom-0 left-0 flex items-center text-blue-400">
-                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                        </svg>
+                    <div class="pointer-events-none absolute bottom-1 left-0 flex items-center text-blue-400">
+                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                     </div>
                 </div>
             </div>
-
         </div>
 
-        <!-- Customer Search Section -->
-        <div class="flex items-center flex-1 w-full min-w-[250px] gap-3">
-            <div class="w-full relative" id="customerSearchContainer">
-                <label class="block text-[10px] font-bold text-gray-500 mb-1 flex justify-between">
-                    <span>العميل الحالي (F4)</span>
-                </label>
-                <div class="relative">
-                    <input type="text" id="customerSearchInput"
-                        class="w-full p-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 bg-gray-50 text-gray-800 placeholder-gray-400 text-sm"
-                        placeholder="بحث باسم العميل أو رقم الهاتف..." autocomplete="off">
-                    <div class="absolute left-3 top-2.5 text-gray-400 pointer-events-none">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                        </svg>
-                    </div>
-                    <input type="hidden" id="customerSelect" value="">
+        <!-- Center: Customer Search -->
+        <div class="flex-1 min-w-[200px] w-full xl:w-auto relative order-3 xl:order-2" id="customerSearchContainer">
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">العميل الحالي (F4)</label>
+            <div class="relative">
+                <input type="text" id="customerSearchInput"
+                    class="w-full h-[42px] p-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 bg-gray-50 text-gray-800 placeholder-gray-400 text-sm shadow-sm"
+                    placeholder="بحث باسم العميل..." autocomplete="off">
+                <div class="absolute left-3 top-3 text-gray-400 pointer-events-none">
+                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                </div>
+                <input type="hidden" id="customerSelect" value="">
 
-                    <!-- Dropdown Results -->
-                    <div id="customerDropdownList"
-                        class="hidden absolute top-full right-0 w-full bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto z-50 mt-1">
-                        <div class="p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors"
-                            onclick="selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '')">
-                            <div class="font-bold text-gray-800 text-sm">عميل نقدي (قطاعي)</div>
-                            <div class="text-[10px] text-gray-500">الافتراضي</div>
+                <!-- Dropdown Results -->
+                <div id="customerDropdownList" class="hidden absolute top-full right-0 w-full bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto z-50 mt-1">
+                    <div class="p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors" onclick="selectCustomer('', 'retail', 'عميل نقدي (قطاعي)', '')">
+                        <div class="font-bold text-gray-800 text-sm">عميل نقدي (قطاعي)</div>
+                        <div class="text-[10px] text-gray-500">الافتراضي</div>
+                    </div>
+                    {% for customer in customers %}
+                    <div class="customer-option p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors"
+                        onclick="selectCustomer('{{ customer.id }}', '{{ customer.customer_type }}', '{{ customer.first_name }} {{ customer.last_name }}', '{{ customer.address|default:""|escapejs }}')"
+                        data-search="{{ customer.first_name }} {{ customer.last_name }} {{ customer.phone }}">
+                        <div class="font-bold text-gray-800 text-sm">{{ customer.first_name }} {{ customer.last_name }}</div>
+                        <div class="flex justify-between mt-1">
+                            <span class="text-teal-600 font-mono text-xs">{{ customer.phone }}</span>
+                            <span class="text-[10px] bg-gray-100 px-2 rounded text-gray-600">{{ customer.get_customer_type_display }}</span>
                         </div>
-                        {% for customer in customers %}
-                        <div class="customer-option p-3 hover:bg-gray-100 cursor-pointer border-b border-gray-100 transition-colors"
-                            onclick="selectCustomer('{{ customer.id }}', '{{ customer.customer_type }}', '{{ customer.first_name }} {{ customer.last_name }}', '{{ customer.address|default:""|escapejs }}')"
-                            data-search="{{ customer.first_name }} {{ customer.last_name }} {{ customer.phone }}">
-                            <div class="font-bold text-gray-800 text-sm">{{ customer.first_name }} {{ customer.last_name }}</div>
-                            <div class="flex justify-between mt-1">
-                                <span class="text-teal-600 font-mono text-xs">{{ customer.phone }}</span>
-                                <span class="text-[10px] bg-gray-100 px-2 rounded text-gray-600">{{ customer.get_customer_type_display }}</span>
+                    </div>
+                    {% endfor %}
+                    <div id="noResultsMsg" class="hidden p-4 text-center border-t border-gray-100 bg-gray-50">
+                        <div class="flex flex-col items-center gap-2">
+                            <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                                <i class="fa-solid fa-user-slash text-gray-400"></i>
                             </div>
-                        </div>
-                        {% endfor %}
-                        <div id="noResultsMsg" class="hidden p-4 text-center border-t border-gray-100 bg-gray-50">
-                            <div class="flex flex-col items-center gap-2">
-                                <div class="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
-                                    <i class="fa-solid fa-magnifying-glass text-gray-300"></i>
-                                </div>
-                                <p class="text-xs text-gray-500">لا توجد نتائج لـ "<span id="searchQueryDisplay" class="font-bold text-gray-800"></span>"</p>
-                                <button onclick="openModal(document.getElementById('customerSearchInput').value)"
-                                    class="mt-1 w-full py-2.5 bg-teal-600 text-white rounded-xl font-black hover:bg-teal-700 text-sm flex justify-center items-center gap-2 transition-all shadow-sm active:scale-95">
-                                    <i class="fa-solid fa-user-plus text-xs"></i>
-                                    إضافة عميل جديد بهذا الاسم
-                                </button>
-                            </div>
+                            <p class="text-xs text-gray-500">لا توجد نتائج لـ "<span id="searchQueryDisplay" class="font-bold text-gray-800"></span>"</p>
+                            <button onclick="openModal(document.getElementById('customerSearchInput').value)"
+                                class="mt-1 w-full py-2 bg-teal-600 text-white rounded-lg font-bold hover:bg-teal-700 text-xs flex justify-center items-center gap-2 transition-all">
+                                <i class="fa-solid fa-user-plus"></i> إضافة كعميل جديد
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <!-- Quick Add Customer & Transfer Buttons -->
-            <div class="mt-5 flex gap-2 shrink-0">
-                <button onclick="openModal()"
-                    class="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                    </svg>
-                    <span class="hidden sm:inline">عميل جديد</span>
-                </button>
-                <button onclick="openTransferModal()"
-                    class="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
-                    <i class="fa-solid fa-right-left"></i>
-                    <span class="hidden sm:inline">تحويل مخزون</span>
-                </button>
-                <button onclick="openBulkMovementModal()"
-                    id="bulkMovBtn"
-                    class="px-3 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 flex items-center gap-2 shadow-sm transition text-sm whitespace-nowrap">
-                    <i class="fa-solid fa-layer-group"></i>
-                    <span class="hidden sm:inline">حركات المخزون</span>
-                </button>
-            </div>
         </div>
 
-        <!-- Online Toggle & Price Info -->
-        <div class="flex items-center gap-6 w-full xl:w-auto justify-end shrink-0">
+        <!-- Left side: Actions & Pricing -->
+        <div class="flex items-center gap-2 shrink-0 order-2 xl:order-3">
+            <!-- Action Buttons -->
+            <button onclick="openModal()" class="h-[42px] px-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 shadow-sm transition text-xs font-bold whitespace-nowrap">
+                <i class="fa-solid fa-user-plus"></i> <span class="hidden sm:inline">عميل</span>
+            </button>
+            <button onclick="openTransferModal()" class="h-[42px] px-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center justify-center gap-2 shadow-sm transition text-xs font-bold whitespace-nowrap">
+                <i class="fa-solid fa-right-left"></i> <span class="hidden lg:inline">تحويل مخزون</span>
+            </button>
+            <button onclick="openBulkMovementModal()" id="bulkMovBtn" class="h-[42px] px-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 flex items-center justify-center gap-2 shadow-sm transition text-xs font-bold whitespace-nowrap">
+                <i class="fa-solid fa-layer-group"></i> <span class="hidden lg:inline">حركات المخزون</span>
+            </button>
+
             <!-- Online Toggle -->
-            <div class="flex items-center gap-3 bg-gray-50 px-3 py-2 rounded-lg border border-gray-200">
-                <span class="text-xs font-bold text-gray-600 flex items-center gap-1">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-500" fill="none"
-                        viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    أونلاين / شحن
+            <div class="h-[42px] flex items-center gap-2 bg-gray-50 px-2 rounded-lg border border-gray-200 shadow-sm">
+                <span class="text-[10px] font-bold text-gray-600 flex items-center gap-1 leading-none">
+                    <i class="fa-solid fa-globe text-blue-500"></i> أونلاين
                 </span>
-                <label class="relative inline-flex items-center cursor-pointer">
+                <label class="relative inline-flex items-center cursor-pointer m-0">
                     <input type="checkbox" id="isOnlineOrder" class="sr-only peer" onchange="toggleOnlineMode()">
-                    <div
-                        class="w-9 h-5 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600">
-                    </div>
+                    <div class="w-8 h-4 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
                 </label>
             </div>
 
             <!-- Price Type Display -->
-            <div class="text-left pl-2 min-w-[80px]">
-                <span class="text-[10px] text-gray-500 block">السعر المطبق</span>
-                <span id="currentPriceType" class="font-bold text-teal-600 text-sm">سعر قطاعي</span>
+            <div class="h-[42px] flex flex-col justify-center px-2 bg-gray-50 border border-gray-200 rounded-lg min-w-[70px] shadow-sm">
+                <span class="text-[9px] text-gray-500 block leading-none mb-1">السعر المطبق</span>
+                <span id="currentPriceType" class="font-bold text-teal-600 text-[11px] leading-none">سعر قطاعي</span>
             </div>
         </div>
+
     </div>
 
     <!-- Main POS Layout: Grid -->
@@ -212,7 +182,7 @@
                 {% for product in products %}
                 <div class="product-card bg-white p-2 rounded-lg shadow-sm border border-gray-200 cursor-pointer hover:shadow-md transition relative group h-48 flex flex-col justify-between"
                     onclick="addToCart({{ product.id }})" data-cat="{{ product.category.id }}"
-                    data-name="{{ product.name }}" data-sku="{{ product.sku }}"
+                    data-name="{{ product.name }}" data-sku="{{ product.sku }}" data-barcode="{{ product.barcode }}"
                     data-price-retail="{{ product.price_retail }}" data-price-semi="{{ product.price_semi_wholesale }}"
                     data-price-wholesale="{{ product.price_wholesale }}">
 
@@ -624,6 +594,126 @@
     </div>
 </div>
 
+<!-- POS Help/Info Modal -->
+<div id="posHelpModal" class="fixed inset-0 bg-black bg-opacity-60 hidden items-center justify-center z-[100] backdrop-blur-sm transition-opacity duration-300">
+    <div class="bg-white w-full max-w-4xl rounded-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden m-4 transform transition-all scale-100">
+        <!-- Header -->
+        <div class="p-6 bg-indigo-600 text-white flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3">
+                <i class="fa-solid fa-circle-info text-2xl"></i>
+                <div>
+                    <h3 class="font-black text-xl">دليل استخدام شاشة البيع (POS)</h3>
+                    <p class="text-indigo-200 text-sm">سيناريوهات العمل والاختصارات الهامة</p>
+                </div>
+            </div>
+            <button onclick="closeHelpModal()" class="text-indigo-200 hover:text-white transition">
+                <i class="fa-solid fa-times text-2xl"></i>
+            </button>
+        </div>
+
+        <!-- Content Area -->
+        <div class="flex-1 overflow-y-auto p-6 bg-gray-50 space-y-6">
+            
+            <!-- Scripts of Use -->
+            <div>
+                <h4 class="text-lg font-bold text-gray-800 border-b pb-2 mb-4"><i class="fa-solid fa-scroll text-indigo-500 ml-2"></i> سيناريوهات البيع (Scripts of Use)</h4>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Script 1 -->
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:border-indigo-300 transition">
+                        <h5 class="font-bold text-indigo-700 mb-2 flex items-center gap-2"><i class="fa-solid fa-store"></i> 1. بيع مباشر (قطاعي/نقدي)</h5>
+                        <ol class="list-decimal list-inside text-sm text-gray-600 space-y-1">
+                            <li>لا تقم باختيار عميل (سيبقى العميل النقدي الافتراضي).</li>
+                            <li>ابحث عن المنتجات بالاسم أو الباركود (مفتاح <kbd class="bg-gray-100 px-1 rounded text-xs border">F2</kbd>).</li>
+                            <li>اضغط على المنتجات لإضافتها للسلة.</li>
+                            <li>اضغط <strong>دفع (F9)</strong>، أدخل المبلغ المستلم ثم <strong>Enter</strong> للحفظ والطباعة.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Script 2 -->
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:border-indigo-300 transition">
+                        <h5 class="font-bold text-indigo-700 mb-2 flex items-center gap-2"><i class="fa-solid fa-truck-fast"></i> 2. طلبات الأونلاين والشحن</h5>
+                        <ol class="list-decimal list-inside text-sm text-gray-600 space-y-1">
+                            <li>قم بتفعيل زر <strong>أونلاين / شحن</strong> من الشريط العلوي.</li>
+                            <li>ابحث عن العميل أو أضفه (تأكد من إدخال <strong>العنوان</strong> للعميل).</li>
+                            <li>أضف المنتجات المطلوبة.</li>
+                            <li>انقر على المجموع لفتح تفاصيل الطلب، وأضف <strong>قيمة الشحن (التوصيل)</strong>.</li>
+                            <li>اضغط دفع، ثم احفظ الفاتورة كـ "آجل/عند الاستلام" إذا لم يدفع بعد.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Script 3 -->
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:border-indigo-300 transition">
+                        <h5 class="font-bold text-indigo-700 mb-2 flex items-center gap-2"><i class="fa-solid fa-boxes-stacked"></i> 3. بيع الجملة ونص الجملة</h5>
+                        <ol class="list-decimal list-inside text-sm text-gray-600 space-y-1">
+                            <li>اختر العميل (سيتم تطبيق سعر الجملة أو نص الجملة تلقائياً حسب نوع العميل).</li>
+                            <li>استخدم <strong>أزرار الكميات السريعة (6, 12, 48)</strong> الموجودة على بطاقة المنتج لإضافتها دفعة واحدة.</li>
+                            <li>قم بإنهاء الدفع أو حفظ الفاتورة مسودة.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Script 4 -->
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:border-indigo-300 transition">
+                        <h5 class="font-bold text-indigo-700 mb-2 flex items-center gap-2"><i class="fa-solid fa-money-bill-transfer"></i> 4. الدفع الآجل والدفع المقسم</h5>
+                        <ol class="list-decimal list-inside text-sm text-gray-600 space-y-1">
+                            <li>في شاشة الدفع (F9)، يمكنك إدخال المبالغ المدفوعة في (كاش، محفظة، إنستاباي) في نفس الوقت.</li>
+                            <li>سيظهر <strong>المتبقي (الآجل)</strong> باللون الأحمر.</li>
+                            <li>عند الحفظ، سيتم تسجيل المدفوعات في الخزينة وتسجيل المتبقي كمديونية على العميل.</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shortcuts -->
+            <div>
+                <h4 class="text-lg font-bold text-gray-800 border-b pb-2 mb-4"><i class="fa-solid fa-keyboard text-indigo-500 ml-2"></i> اختصارات لوحة المفاتيح</h4>
+                <div class="flex flex-wrap gap-3">
+                    <div class="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
+                        <kbd class="bg-gray-100 border border-gray-300 text-gray-800 font-mono px-2 py-1 rounded shadow-sm text-sm">F2</kbd>
+                        <span class="text-sm text-gray-600">بحث المنتجات</span>
+                    </div>
+                    <div class="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
+                        <kbd class="bg-gray-100 border border-gray-300 text-gray-800 font-mono px-2 py-1 rounded shadow-sm text-sm">F4</kbd>
+                        <span class="text-sm text-gray-600">بحث العملاء</span>
+                    </div>
+                    <div class="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
+                        <kbd class="bg-gray-100 border border-gray-300 text-gray-800 font-mono px-2 py-1 rounded shadow-sm text-sm">F9</kbd>
+                        <span class="text-sm text-gray-600">فتح شاشة الدفع</span>
+                    </div>
+                    <div class="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
+                        <kbd class="bg-gray-100 border border-gray-300 text-gray-800 font-mono px-2 py-1 rounded shadow-sm text-sm">Enter</kbd>
+                        <span class="text-sm text-gray-600">حفظ وطباعة (من شاشة الدفع)</span>
+                    </div>
+                    <div class="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
+                        <kbd class="bg-gray-100 border border-gray-300 text-gray-800 font-mono px-2 py-1 rounded shadow-sm text-sm">Ctrl + Enter</kbd>
+                        <span class="text-sm text-gray-600">حفظ بدون طباعة</span>
+                    </div>
+                    <div class="bg-white border rounded-lg px-4 py-2 flex items-center gap-3">
+                        <kbd class="bg-gray-100 border border-gray-300 text-gray-800 font-mono px-2 py-1 rounded shadow-sm text-sm">Esc</kbd>
+                        <span class="text-sm text-gray-600">إغلاق أي نافذة مفتوحة</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notes & Tips -->
+            <div class="bg-amber-50 border-r-4 border-amber-400 p-4 rounded-l-lg text-sm text-amber-800">
+                <strong><i class="fa-solid fa-lightbulb"></i> نصائح هامة:</strong>
+                <ul class="list-disc list-inside mt-2 space-y-1">
+                    <li>يتم تحديث <strong>السعر المطبق</strong> تلقائياً بناءً على فئة العميل المختار (قطاعي، نص جملة، جملة).</li>
+                    <li>يتم الحفظ تلقائياً كـ <strong>مسودة</strong> كلما أضفت منتجاً لتجنب فقدان البيانات إذا انقطعت الكهرباء أو أغلقت الصفحة.</li>
+                    <li>يمكنك <strong>تعديل السعر أو الكمية أو إزالة المنتج</strong> من السلة بالضغط على الأزرار الموجودة بجانب كل منتج.</li>
+                </ul>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="p-4 bg-gray-100 border-t border-gray-200 flex justify-end shrink-0">
+            <button onclick="closeHelpModal()" class="px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition">فهمت، إغلاق النافذة</button>
+        </div>
+    </div>
+</div>
+
 <script>
     // ============================================================
     // GLOBAL STATE — ALL variables declared here, before functions
@@ -647,6 +737,18 @@
     // Transfer Modal State
     let transferItems = [];
     let currentTransferRowId = null;
+
+    function openHelpModal() {
+        const modal = document.getElementById('posHelpModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeHelpModal() {
+        const modal = document.getElementById('posHelpModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
 
     function openDetailsModal() {
         const dModal = document.getElementById('detailsModal');
@@ -791,6 +893,8 @@
                 closeModal();
             } else if (!document.getElementById('detailsModal').classList.contains('hidden')) {
                 closeDetailsModal();
+            } else if (!document.getElementById('posHelpModal').classList.contains('hidden')) {
+                closeHelpModal();
             }
         }
 
@@ -900,12 +1004,85 @@
         return parseFloat(dataset.priceRetail);
     }
 
-    // --- Product Filter ---
-    document.getElementById('productSearch').addEventListener('input', (e) => {
+    // --- Product Filter & Scanner Logic ---
+    const productSearchInput = document.getElementById('productSearch');
+
+    productSearchInput.addEventListener('input', (e) => {
         const term = e.target.value.toLowerCase();
         document.querySelectorAll('.product-card').forEach(c => {
-            c.style.display = (c.dataset.name.toLowerCase().includes(term) || c.dataset.sku.toLowerCase().includes(term)) ? 'flex' : 'none';
+            const nameMatch = c.dataset.name && c.dataset.name.toLowerCase().includes(term);
+            const skuMatch = c.dataset.sku && c.dataset.sku.toLowerCase().includes(term);
+            const barcodeMatch = c.dataset.barcode && c.dataset.barcode.toLowerCase().includes(term);
+            c.style.display = (nameMatch || skuMatch || barcodeMatch) ? 'flex' : 'none';
         });
+    });
+
+    productSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const term = e.target.value.trim();
+            if (!term) return;
+
+            let foundProduct = null;
+            // 1. Try exact barcode match (case insensitive)
+            foundProduct = Array.from(document.querySelectorAll('.product-card')).find(c => 
+                (c.dataset.barcode && c.dataset.barcode.toLowerCase() === term.toLowerCase()) || 
+                (c.dataset.sku && c.dataset.sku.toLowerCase() === term.toLowerCase())
+            );
+
+            if (foundProduct) {
+                // Item found! Add it directly to cart (simulates the card click)
+                foundProduct.click();
+                
+                // Clear the search field for the next scan and reset visual filters
+                e.target.value = '';
+                document.querySelectorAll('.product-card').forEach(c => c.style.display = 'flex');
+            } else {
+                // Invalid or missing barcode
+                showToast(`الباركود غير صالح: [${term}] برجاء المسح مرة أخرى`, true);
+                e.target.select(); // Highlight the bad code so the next scan instantly overwrites it
+            }
+        }
+    });
+
+    // --- Global Barcode Scanner Listener ---
+    // This allows the scanner to work even if the user hasn't clicked inside the search box!
+    let barcodeBuffer = '';
+    let barcodeTimer = null;
+
+    document.addEventListener('keydown', (e) => {
+        // If the user is actively typing in an input box, let the input box handle it normally
+        const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (activeTag === 'input' || activeTag === 'textarea') return;
+
+        // Capture single characters
+        if (e.key.length === 1) {
+            barcodeBuffer += e.key;
+            
+            // Barcode scanners type extremely fast. If there is a pause (>50ms), it's a human typing, so clear the buffer.
+            clearTimeout(barcodeTimer);
+            barcodeTimer = setTimeout(() => {
+                barcodeBuffer = '';
+            }, 50);
+        } 
+        // If Enter is pressed and we have a captured barcode
+        else if (e.key === 'Enter' && barcodeBuffer.length > 1) {
+            e.preventDefault();
+            const term = barcodeBuffer.trim();
+            barcodeBuffer = ''; // reset immediately
+            
+            let foundProduct = Array.from(document.querySelectorAll('.product-card')).find(c => 
+                (c.dataset.barcode && c.dataset.barcode.toLowerCase() === term.toLowerCase()) || 
+                (c.dataset.sku && c.dataset.sku.toLowerCase() === term.toLowerCase())
+            );
+
+            if (foundProduct) {
+                foundProduct.click(); // Add to cart
+                showToast(`تم إضافة: ${foundProduct.dataset.name}`);
+            } else {
+                showToast(`الباركود غير صالح: [${term}] برجاء المحاولة مرة أخرى`, true);
+            }
+        }
     });
 
     function filterCategory(catId) {
